@@ -17,7 +17,7 @@ import re
 
 from sqlalchemy.orm import Session
 
-from questersboard.domain.profiles import _label, _linked_icon, _tooltip
+from questersboard_wow.profiles.domain import _label, _linked_icon, _tooltip
 
 # [Name] but not a Markdown link [text](url); no nested brackets or new lines.
 BRACKETS = re.compile(r"\[([^\[\]\n]{2,80})\](?!\()")

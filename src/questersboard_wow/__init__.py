@@ -1,6 +1,6 @@
 """The World of Warcraft game package for QuestersBoard.
 
-Split phase 2 moves WoW's Blizzard features here one area at a time; so far: Blizzard news, item cards and boss kills.
+Split phase 2 moves WoW's Blizzard features here one area at a time; so far: Blizzard news, item cards, boss kills and the Blizzard client and profiles.
 Until split phase 6 this package ships inside the QuestersBoard repo.
 """
 
@@ -47,6 +47,8 @@ class WowPack(Pack):
 
     def web_startup(self, web) -> None:
         from .news import watch
+        from .profiles import web_jobs
+        web_jobs.start(web)                # /character refresh asks from Discord
         watch.start(web)                   # Blizzard news checks, when [blizzard_news] is on
 
     # --- Discord
