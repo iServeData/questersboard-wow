@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% import "_item_tips.html" as tips with context %}
+{% block content %}
+{% if not art %}{% block page_head %}<div class="section-head"><h1>{{ title }}</h1></div>{% endblock %}{% endif %}
+{% if scope == "guild" %}
+<p class="note">Characters whose owners shared their guild membership. Only QuestersBoard members verified in this guild through Battle.net can see this page. Each character shows only what its owner shared.</p>
+{% else %}
+<p class="note">Characters whose owners shared at least one group of details with all QuestersBoard members.</p>
+{% endif %}
+<div class="wq-table-bar" data-sticky-bar>
+<details class="wq-filter-box" data-filter-box open>
+<summary>Filter and sort{% if active_filters %} <span class="wq-filter-count">({{ active_filters }} active)</span>{% endif %}</summary>
+<form method="get" class="wq-roster-filters" aria-label="Filter characters">
+  {% macro pick(name, label, values, pretty=false) %}<label>{{ label }}<select name="{{ name }}"><option value="">Any</option>{% for v in values|alpha((lambda_title) if pretty else none) %}<option value="{{ v }}"{% if f[name] == v %} selected{% endif %}>{{ v.replace('_', ' ')|title if pretty else v }}</option>{% endfor %}</select></label>{% endmacro %}
+  {% if opts.edition|length > 1 %}<label>Edition<select name="edition"><option value="">Any</option>{% for v in opts.edition|alpha(name_of(editions)) %}<option value="{{ v }}"{% if f.edition == v %} selected{% endif %}>{{ editions[v].name }}</option>{% endfor %}</select></label>{% endif %}
+  {{ pick("class", "Class", opts["class"], true) }}
+  {{ pick("role", "Role", opts.role, true) }}
+  {{ pick("spec", "Spec", opts.spec) }}
+  {{ pick("profession", "Profession", opts.profession) }}
+  {% if opts.craft or f.craft %}<label class="wq-craft-filter" id="craft">Who can craft<input type="search" name="craft" value="{{ f.craft }}" maxlength="80" list="craft-recipes" data-own-list placeholder="Recipe name" autocomplete="off"></label><datalist id="craft-recipes">{% for v in opts.craft %}{% set n = opts.craft_counts.get(v, 0) %}<option value="{{ v }}" label="{{ n }} crafter{{ 's' if n != 1 }}">{% endfor %}</datalist>{% endif %}
+  <label>Min level<input type="number" name="min_level" min="1" max="90" value="{{ f.min_level }}"></label>
+  <label>Min item level<input type="number" name="min_ilvl" min="1" max="999" value="{{ f.min_ilvl }}"></label>
+  <label class="wq-sort-pick">Sort by<select name="sort" data-sort-select>{% for k, lab in sort_columns|alpha %}{% for d in (false, true) %}<option value="{{ k }}{{ ':desc' if d else '' }}"{% if sort == k and desc == d %} selected{% endif %}>{{ lab }} ({{ ('Z–A' if d else 'A–Z') if k in ('name', 'class', 'spec', 'roles', 'professions') else ('highest first' if d else 'lowest first') }})</option>{% endfor %}{% endfor %}</select></label>
+  <button class="btn" type="submit">Filter</button>{% if active_filters %} <a class="linkish" href="{{ request.url.path }}">Clear</a>{% endif %}
+</form>
+</details>
+<p class="note wq-table-count">{{ rows|length }} of {{ total }} character{{ "s" if total != 1 }}.</p>
+</div>
+{% if rows and craft_cards %}
+<p class="wq-craft-label">Matching item{{ "s" if craft_card_total != 1 }} for “{{ f.craft }}”</p>
+<div class="wq-craft-items">{% for k in craft_cards %}{% set ced = editions[k.prof_row.edition] if k.prof_row.edition in editions else none %}<div class="wq-craft-card">{{ tips.recipe(k.ref, k.r, k.prof, ced, k.cid, k.prof_row.fetched_at.strftime("%Y%m%d%H%M%S"), k.prof ~ " · " ~ k.count ~ (" character can" if k.count == 1 else " characters can") ~ " craft this", "wq-craft-card-item", 44) }}</div>{% endfor %}</div>
+{% if craft_card_total > craft_cards|length %}<p class="note">Showing {{ craft_cards|length }} of {{ craft_card_total }} matching items. Type more of the name to narrow it down.</p>{% endif %}
+{% endif %}
+{% if rows %}
+<table class="wq-roster-table" data-sortable>
+  {% macro th(key, num=false) %}<th scope="col" data-sort-key="{{ key }}"{% if num %} data-sort-num{% endif %} aria-sort="{{ ('descending' if desc else 'ascending') if sort == key else 'none' }}"><a href="{{ sort_links[key] }}" data-sort-link>{{ sort_columns[key] }}<span class="wq-sort-ind" aria-hidden="true"></span></a></th>{% endmacro %}
+  <thead><tr>{{ th("name") }}{{ th("class") }}{{ th("level", true) }}{{ th("spec") }}{{ th("ilvl", true) }}{{ th("roles") }}{{ th("professions") }}{% if f.craft %}<th scope="col">Can craft</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td data-v="{{ r.ch.name }}"><a href="{{ mp }}/characters/{{ r.ch.id }}/view">{{ r.ch.name }}</a>{% if scope == "members" and r.prof.guild_name and "guild" in r.visible %} <span class="note">{{ r.prof.guild_name }}</span>{% endif %}</td>
+    <td data-label="Class" data-v="{{ r.ch.class_key }} {{ r.ch.race_key }}">{{ r.ch.race_key.replace('_',' ')|title }} {{ r.ch.class_key.replace('_',' ')|title }}</td>
+    <td data-label="Level" data-v="{{ r.ch.level or '' }}">{{ r.ch.level or "—" }}</td>
+    <td data-label="Spec" data-v="{{ r.spec }}">{{ r.spec or "—" }}</td>
+    <td data-label="Item level" data-v="{{ r.item_level or '' }}">{{ r.item_level or "—" }}</td>
+    <td data-label="Roles" data-v="{{ r.ch.eligible_roles|join(', ') }}">{{ r.ch.eligible_roles|join(", ") or "—" }}</td>
+    <td data-label="Professions" data-v="{{ r.professions|join(', ') }}">{{ r.professions|join(", ") or "—" }}</td>
+    {% if f.craft %}{% set red = editions[r.prof.edition] if r.prof.edition in editions else none %}<td data-label="Can craft" class="wq-craft-cell"><ul class="wq-craft-list">{% for x in r.crafts %}<li>{{ tips.recipe(x.ref, x.r, x.prof, red, r.ch.id, r.prof.fetched_at.strftime("%Y%m%d%H%M%S")) }} <span class="note">{{ x.prof }}</span></li>{% endfor %}</ul></td>{% endif %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% elif f.craft %}<p class="note">Nobody here has shared a recipe matching “{{ f.craft }}”. Only recipes in Professions shared with you are searched.</p>
+{% else %}<p class="note">No characters match.</p>{% endif %}
+{% endblock %}

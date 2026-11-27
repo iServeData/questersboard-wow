@@ -1,0 +1,46 @@
+{# Imported Blizzard details for one character (d = CharacterProfile, c = Character).
+   owner_view: show sharing labels. visible: groups this viewer may see (owner: all). open_groups: expanded. #}
+{% import "_item_tips.html" as tips with context %}{% set ed = editions[c.edition] if editions is defined and c.edition in editions else none %}
+{% set sheet_on = (b.character_sheet if b.character_sheet is defined else "off") != "off" %}{% set in_page = sheet is defined and sheet != "off" %}
+<div class="wq-details{% if sheet_on and not in_page %} dnd dnd-{{ b.character_sheet }} dnd-sheet{% endif %}">
+  {% set every = cfg["blizzard"].get("auto_refresh_hours", 4) %}<p class="note">Last refreshed from Blizzard {{ ago(d.fetched_at) }} ({{ d.fetched_at.strftime("%Y-%m-%d") }}).{% if owner_view %}{% if every %} Refreshed automatically {{ "every hour" if every == 1 else "once a day" if every == 24 else "every " ~ every ~ " hours" }}; if Blizzard can't be reached for {{ cfg["blizzard"].get("data_ttl_days", 30) }} days, it's removed.{% else %} Kept up to {{ cfg["blizzard"].get("data_ttl_days", 30) }} days unless you refresh it.{% endif %}{% endif %}</p>
+  {% set gd = d.groups %}{% set shown = [] %}
+  {% for g in detail_groups if g.key in gd and (visible is not defined or visible is none or g.key in visible) %}{% set _ = shown.append(g.key) %}{% endfor %}
+  {% if detail_tabs is defined %}{% set tabs = [] %}{% for t in detail_tabs if t[2]|select("in", shown)|list %}{% set _ = tabs.append(t) %}{% endfor %}
+  {% if tabs|length > 1 %}<div class="wq-tabs wq-tabs-{{ c.faction|lower if c.faction in ('horde', 'alliance') else 'neutral' }}" role="tablist" aria-label="Sections for {{ c.name }}" data-tabs hidden>{% for t in tabs %}<button type="button" role="tab" class="wq-tab" data-tab="{{ t[0] }}" aria-selected="{{ 'true' if loop.first else 'false' }}"{% if not loop.first %} tabindex="-1"{% endif %}>{{ t[1] }}</button>{% endfor %}</div>{% endif %}{% endif %}
+  {% for g in detail_groups if g.key in shown %}{% set v = gd[g.key] %}
+  <details class="wq-detail-group"{% if open_groups %} open{% endif %}{% if tab_of is defined %} data-tab-panel="{{ tab_of.get(g.key, 'character') }}"{% endif %}>
+    <summary>{{ g.label }}{% if owner_view %} <span class="note">· {{ share_labels[effective_share(d, c, g.key)] }}{% if effective_share(d, c, g.key) != (d.shares or {}).get(g.key, "private") %} (set to {{ share_labels[(d.shares or {}).get(g.key, "private")] }}{% if g.key != "guild" and (d.shares or {}).get(g.key) == "guild" and not d.guild_id %}, needs the Guild group{% else %}, needs Battle.net verification{% endif %}){% endif %}</span>{% endif %}</summary>
+    {% if g.key == "overview" and sheet_on %}<div class="dnd-badges">{% for k, x in v.items() %}<div class="dnd-badge"><b>{{ x }}</b><span>{{ k.replace("_", " ")|capitalize }}</span></div>{% endfor %}</div>
+    {% elif g.key == "overview" %}<p>{% for k, x in v.items() %}{{ k.replace("_", " ")|capitalize }}: {{ x }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    {% elif g.key == "guild" %}<p>{{ v.name }}</p>
+    {% elif g.key == "gear" %}{% set cols = gear_columns(v, ed.gear_bottom_slots if ed else none) %}{% set pk = gear_portrait_key(gd, visible) %}
+      <div class="wq-gear has-portrait">
+        <div class="wq-gear-col">{% for n, i, lab in cols[0] %}{{ tips.slot(n, i, lab, "l", ed) }}{% endfor %}</div>
+        <div class="wq-gear-center">{% set ps = portrait_state(gd, visible) %}{% if pk %}<span class="wq-figure{% if pk == 'main-raw' %} wq-on-stand{% endif %}"><img src="{{ mp }}/characters/{{ c.id }}/portrait/{{ pk }}?v={{ tips.ver() }}" alt="{{ c.name }}" loading="lazy" referrerpolicy="no-referrer" class="wq-gear-portrait" data-portrait></span>{% endif %}
+          <span class="wq-figure wq-on-stand wq-placeholder" data-portrait-missing{% if pk %} hidden{% endif %}><img src="{{ mp }}/static/silhouettes/{{ silhouette(c.race_key) }}.svg?v={{ static_v }}" alt="" class="wq-gear-portrait wq-silhouette"><span class="wq-placeholder-note">{% if ps == "hidden" and owner_view %}Tick Portrait and press Refresh from Blizzard to show the picture here.{% elif ps == "hidden" %}No picture shared.{% else %}No picture from Blizzard yet.{% endif %}</span></span>{% if ps != "hidden" and owner_view %}<span class="note wq-placeholder-tip" data-portrait-missing{% if pk %} hidden{% endif %}>Blizzard makes one some time after you log out in game. Press Refresh from Blizzard later.</span>{% endif %}</div>
+        <div class="wq-gear-col">{% for n, i, lab in cols[1] %}{{ tips.slot(n, i, lab, "r", ed) }}{% endfor %}</div>
+        <div class="wq-gear-bottom">{% for n, i, lab in cols[2] %}{{ tips.slot(n, i, lab, "l" if loop.index is odd else "r", ed) }}{% endfor %}</div>
+      </div>
+    {% elif g.key == "talents" %}{% for grp in v.groups %}{% set gi = loop.index0 %}<p>{% if v.groups|length > 1 %}{{ "Active" if grp.active else "Other" }}: {% endif %}{% for sp in grp.specs %}{{ sp.name }}{% if sp.points is not none %} {{ sp.points }}{% endif %}{% if not loop.last %} / {% endif %}{% endfor %}</p>
+      {% if v.trees %}{% if loop.first %}<div class="wq-trees">{% for tr in v.trees %}{% set ti = loop.index0 %}
+        <section class="wq-tree"><h4 class="wq-tree-head">{{ tr.name }} <span class="note">{{ tr.points }} points</span></h4>
+          <div class="wq-tree-grid wq-cols-{{ tr.cols }} wq-rows-{{ tr.rows }}">{% for n in tr.nodes %}{{ tips.node(ti ~ "-" ~ loop.index0, n, tr.cols, ed) }}{% endfor %}</div>
+        </section>{% endfor %}</div>{% endif %}
+      {% else %}{% for sp in grp.specs %}{% set si = loop.index0 %}{% if sp.talents %}<p class="wq-talent-head">{{ sp.name }}{% if sp.points is not none %} <span class="note">· {{ sp.points }} points</span>{% endif %}</p>
+      <div class="wq-talents">{% for t in sp.talents %}{{ tips.talent(gi ~ "-" ~ si ~ "-" ~ loop.index0, t, ed) }}{% endfor %}</div>{% endif %}{% endfor %}{% endif %}{% endfor %}
+      {% if v.active %}<p>Active: {{ v.active }}</p>{% endif %}
+    {% elif g.key == "professions" %}<ul class="wq-detail-list wq-profs">{% for p in v %}{% set pi = loop.index0 %}<li>{{ p.name }}{% if p.skill is not none %} {{ p.skill }}{% if p.max %}/{{ p.max }}{% endif %}{% endif %} <span class="note">{{ p.kind }}</span>{% if p.recipes %}
+      <details class="wq-recipes"><summary>{{ p.recipes|length }} known recipe{{ "" if p.recipes|length == 1 else "s" }}</summary><ul class="wq-recipe-list">{% for r in p.recipes %}<li>{{ tips.recipe(pi ~ "-" ~ loop.index0, r, p.name, ed) }}</li>{% endfor %}</ul></details>{% endif %}</li>{% endfor %}</ul>
+    {% elif g.key == "stats" %}<div class="wq-stats">{% for title, rows in stat_sections(v) %}<dl class="wq-stat-block dnd-b-{{ title|lower|replace(' ', '_') }}"><dt class="wq-stat-title">{{ title }}</dt>{% for label, text in rows %}<div class="wq-stat"><dt>{{ label }}</dt><dd>{{ text }}</dd></div>{% endfor %}</dl>{% endfor %}</div>
+    {% elif g.key == "portrait" and gear_portrait_key(gd, visible) %}<p class="note">Shown in the middle of Gear.</p>
+    {% elif g.key == "portrait" and not v %}<p class="note">No picture from Blizzard yet.{% if owner_view %} Blizzard makes one some time after you log out in game. Press Refresh from Blizzard later.{% endif %}</p>
+    {% elif g.key == "portrait" %}<p>{% set keys = v|map(attribute="key")|list %}{% set pk = (portrait_key if portrait_key in keys else ("avatar" if "avatar" in keys else (keys|first))) %}{% for a in v if a.key == pk %}<img src="{{ mp }}/characters/{{ c.id }}/portrait/{{ a.key }}?v={{ tips.ver() }}" alt="Portrait of {{ c.name }}" loading="lazy" referrerpolicy="no-referrer" class="wq-portrait" data-portrait>{% endfor %}<span class="note" data-portrait-missing hidden>No picture from Blizzard yet.</span></p>
+    {% elif g.key == "pvp" %}<p>{% if v.honorable_kills is defined %}Honorable kills: {{ v.honorable_kills }}{% endif %}{% if v.pvp_rank is defined %} · Rank {{ v.pvp_rank }}{% endif %}</p>
+    {% elif g.key == "progress" %}<p>{% if v.quests_completed is defined %}Quests completed: {{ v.quests_completed }}{% endif %}{% if v.achievements is defined %} · Achievements: {{ v.achievements }}{% endif %}{% if v.mounts is defined %} · Mounts: {{ v.mounts }}{% endif %}</p>
+      {% if v.reputations %}<ul class="wq-detail-list">{% for r in v.reputations %}<li>{{ r.faction }} <span class="note">{{ r.standing }}{% if r.max %} {{ r.value }}/{{ r.max }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
+    {% elif g.key == "pets" %}<ul class="wq-detail-list wq-pets">{% for p in v %}<li>{% if p.icon %}<span class="wq-figure wq-on-stand wq-pet-fig"><img class="wq-pet-img" src="{{ mp }}/characters/{{ c.id }}/icon/pets/{{ loop.index0 }}?v={{ tips.ver() }}" alt="" loading="lazy" data-hide-broken></span>{% endif %}<span class="wq-pet-txt"><strong>{{ p.name }}</strong>{% if p.family or p.level %} <span class="note">{% if p.family %}{{ p.family }}{% endif %}{% if p.level %}{% if p.family %} · {% endif %}level {{ p.level }}{% endif %}</span>{% endif %}</span></li>{% endfor %}</ul>
+    {% endif %}
+  </details>
+  {% endfor %}
+</div>

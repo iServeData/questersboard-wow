@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field with context %}
+{% block content %}
+{% set sheet = b.character_sheet if b.character_sheet is defined else "off" %}
+{% if not art and sheet == "off" %}{% block page_head %}<div class="section-head"><h1>{{ c.name }}</h1></div>{% endblock %}{% endif %}
+{% if sheet != "off" %}<div class="dnd dnd-{{ sheet }}">
+<header class="dnd-head">
+  <div class="dnd-name">{% if art %}<p class="dnd-title">{{ c.name }}</p>{% else %}<h1>{{ c.name }}</h1>{% endif %}<span class="dnd-lab">Character name</span></div>
+  <dl class="dnd-fields">
+    <div><dd>{{ c.class_key.replace('_',' ')|title }}{% if c.level %} {{ c.level }}{% endif %}</dd><dt>Class and level</dt></div>
+    <div><dd>{{ c.race_key.replace('_',' ')|title }}</dd><dt>Race</dt></div>
+    <div><dd>{{ c.spec or "—" }}</dd><dt>Specialization</dt></div>
+    <div><dd>{{ c.faction|title if c.faction else "—" }}</dd><dt>Faction</dt></div>
+    <div><dd>{% if guild_ok %}<a href="{{ mp }}/guilds/{{ d.edition }}/{{ d.region }}/{{ d.guild_id }}">{{ d.guild_name or "Guild" }}</a>{% else %}—{% endif %}</dd><dt>Guild</dt></div>
+    <div><dd>{{ editions[c.edition].name }}{% if c.ruleset %} · {{ editions[c.edition].ruleset_label(c.ruleset) }}{% endif %}</dd><dt>Edition</dt></div>
+    <div class="dnd-wide"><dd>{{ c.eligible_roles|join(", ")|capitalize or "—" }}{% if c.preferred_role %} (prefers {{ c.preferred_role }}){% endif %}</dd><dt>Roles</dt></div>
+  </dl>
+</header>
+{% else %}
+<p>{{ c.faction|title }} {{ c.race_key.replace('_',' ')|title }} {{ c.class_key.replace('_',' ')|title }}{% if c.level %} · level {{ c.level }}{% endif %}{% if c.spec %} · {{ c.spec }}{% endif %} <span class="note">· {{ editions[c.edition].name }}{% if c.ruleset %} · {{ editions[c.edition].ruleset_label(c.ruleset) }}{% endif %}</span></p>
+<p class="note">Roles: {{ c.eligible_roles|join(", ") or "—" }}{% if c.preferred_role %} (prefers {{ c.preferred_role }}){% endif %}{% if guild_ok %} · <a href="{{ mp }}/guilds/{{ d.edition }}/{{ d.region }}/{{ d.guild_id }}">{{ d.guild_name or "Guild" }} roster</a>{% endif %}</p>
+{% endif %}
+{% if owner_view %}<p class="note">This is your character. Others see only the groups you share; change that on <a href="{{ mp }}/characters#char-{{ c.id }}">My characters</a>.</p>
+{% if refreshed %}<p class="wq-saved" role="status">Refreshed from Blizzard.</p>{% endif %}
+<form method="post" action="{{ mp }}/characters/{{ c.id }}/details/refresh" class="wq-refresh-one">{{ csrf_field() }}<button class="btn ghost" type="submit">Refresh from Blizzard</button> <span class="note">Same details and sharing as before.</span></form>{% endif %}
+<div class="panel wq-card{% if sheet != "off" %} dnd-sheet{% endif %}">
+{% include "packs/wow/_character_details.html" %}
+</div>{% for t in pack_slot("character_page") %}{% include t %}{% endfor %}
+{% if sheet != "off" %}</div>{% endif %}
+<p class="note">Character details use data from Blizzard Entertainment's Battle.net API. QuestersBoard isn't made, endorsed or supported by Blizzard.</p>
+{% endblock %}
