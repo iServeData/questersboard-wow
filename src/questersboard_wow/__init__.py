@@ -1,6 +1,6 @@
 """The World of Warcraft game package for QuestersBoard.
 
-Split phase 2 moves WoW's Blizzard features here one area at a time; so far: Blizzard news.
+Split phase 2 moves WoW's Blizzard features here one area at a time; so far: Blizzard news and item cards.
 Until split phase 6 this package ships inside the QuestersBoard repo.
 """
 
@@ -18,11 +18,17 @@ HERE = Path(__file__).resolve().parent
 class WowPack(Pack):
     name = "wow"
     version = __version__
-    api_version = (1, 1)
+    api_version = (1, 2)
+
+    def __init__(self):
+        from .items.bot import ItemListener
+        self._items = ItemListener()             # one per process: the bot's [Item Name] listener
 
     # --- configuration
     def check_config(self, raw: dict) -> None:
+        from .items.config import _item_links
         from .news.config import _blizzard_news
+        _item_links(raw)
         _blizzard_news(raw)
 
     # --- web
@@ -43,11 +49,24 @@ class WowPack(Pack):
         from .news import watch
         watch.start(web)                   # Blizzard news checks, when [blizzard_news] is on
 
+    # --- Discord
+    def bot_intents(self, cfg, intents) -> str:
+        return self._items.intents(cfg, intents)
+
+    def bot_events(self):
+        return {"message": self._items.on_message, "raw_message_delete": self._items.on_raw_message_delete}
+
     # --- background work and admin commands
     def job_handlers(self):
+        from .items import jobs as item_jobs
         from .news import domain as bnews, jobs as news_jobs
-        return {bnews.POST_JOB: news_jobs.job_news_post}
+        return {bnews.POST_JOB: news_jobs.job_news_post,
+                "item_links.post": item_jobs.job_item_links_post,
+                "item_links.refresh": item_jobs.job_item_links_refresh,
+                "item_links.delete": item_jobs.job_item_links_delete}
 
     def admin_commands(self, sub) -> None:
+        from .items import admin as item_admin
         from .news import admin as news_admin
         news_admin.add_commands(sub)
+        item_admin.add_commands(sub)
