@@ -1,6 +1,6 @@
 """The World of Warcraft game package for QuestersBoard.
 
-Split phase 2 moves WoW's Blizzard features here one area at a time; so far: Blizzard news and item cards.
+Split phase 2 moves WoW's Blizzard features here one area at a time; so far: Blizzard news, item cards and boss kills.
 Until split phase 6 this package ships inside the QuestersBoard repo.
 """
 
@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 class WowPack(Pack):
     name = "wow"
     version = __version__
-    api_version = (1, 2)
+    api_version = (1, 3)
 
     def __init__(self):
         from .items.bot import ItemListener
@@ -55,6 +55,15 @@ class WowPack(Pack):
 
     def bot_events(self):
         return {"message": self._items.on_message, "raw_message_delete": self._items.on_raw_message_delete}
+
+    # --- progression and privacy
+    def clear_evidence(self):
+        from .kills.evidence import BlizzardClears
+        return BlizzardClears()
+
+    def erase_member(self, s, member_id: int) -> None:
+        from .kills import domain as kills
+        kills.erase_member(s, member_id)
 
     # --- background work and admin commands
     def job_handlers(self):
