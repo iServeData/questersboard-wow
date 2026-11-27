@@ -1,0 +1,37 @@
+{# Look up: Blizzard's details for one Adventure log row. Shown apart from what the add-on recorded. #}
+<div class="ac-lookup-res">
+  <p class="ac-lookup-src">From Blizzard's game data. Not recorded in your game, and it can differ from what you saw.</p>
+  {% for q in got.quests %}
+  <div class="ac-lookup-quest">
+    {% if q.found %}{% set f = q.found %}
+    <p class="ac-lookup-title">{{ f.title or ("Quest " ~ q.id) }} <span class="note">· {{ q.source }} · Quest ID {{ q.id }}</span></p>
+    <dl class="ac-details">
+      {% if f.zone %}<dt>Zone</dt><dd>{{ f.zone }}</dd>{% endif %}
+      {% if f.min_level or f.max_level %}<dt>Level</dt><dd>{% if f.min_level %}{{ f.min_level }}{% endif %}{% if f.max_level %} to {{ f.max_level }}{% elif f.min_level %} or higher{% endif %}</dd>{% endif %}
+      {% if f.faction %}<dt>Faction</dt><dd>{{ f.faction }}</dd>{% endif %}
+      {% if f.xp %}<dt>Experience</dt><dd>{{ f.xp }}</dd>{% endif %}
+      {% if f.money %}<dt>Money</dt><dd>{{ f.money }}</dd>{% endif %}
+      {% if f.reputation %}<dt>Reputation</dt><dd>{{ f.reputation }}</dd>{% endif %}
+      {% if f.reward_items %}<dt>Reward items</dt><dd>{{ f.reward_items }}</dd>{% endif %}
+    </dl>
+    {% if f.description %}<p class="ac-lookup-desc">{{ f.description }}</p>{% endif %}
+    {% else %}<p class="note">Quest ID {{ q.id }}: not found. {{ q.why }}.</p>{% endif %}
+  </div>
+  {% endfor %}
+  {% if got['items'] %}<ul class="ac-lookup-items">
+  {% for it in got['items'] %}
+    {% if it.found %}{% set f = it.found %}
+    <li class="ac-lookup-item wq-q-{{ f.quality or 'common' }}">
+      {% if f.icon %}<img class="wq-icon" src="{{ mp }}/chronicle/{{ e.id }}/log_icon/{{ it.id }}" alt="" width="32" height="32" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="wq-icon wq-icon-none" aria-hidden="true"></span>{% endif %}
+      <div class="ac-lookup-item-txt">
+        <span><span class="wq-item-name">{{ f.name }}</span> <span class="note">· {{ it.source }} · Item ID {{ it.id }}</span></span>
+        {% if f.quality %}<span class="ac-lookup-q">{{ f.quality|title }}</span>{% endif %}
+        {% if it.recorded and it.recorded != f.name %}<span class="note">Your log recorded the name as "{{ it.recorded }}".</span>{% endif %}
+        {% for ln in it.lines %}<span class="ac-lookup-line">{{ ln }}</span>{% endfor %}
+      </div>
+    </li>
+    {% else %}<li class="ac-lookup-item"><span class="wq-icon wq-icon-none" aria-hidden="true"></span><div class="ac-lookup-item-txt"><span class="note">{{ it.recorded or "Item" }} (Item ID {{ it.id }}): not found. {{ it.why }}.</span></div></li>{% endif %}
+  {% endfor %}
+  </ul>{% endif %}
+  {% if got.more %}<p class="note">{{ got.more }} more not looked up (limit per row).</p>{% endif %}
+</div>

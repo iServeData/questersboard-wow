@@ -1,6 +1,7 @@
 """The World of Warcraft game package for QuestersBoard.
 
-Split phase 2 moves WoW's Blizzard features here one area at a time; so far: Blizzard news, item cards, boss kills, the Blizzard client, and Battle.net profiles and their pages.
+Split phase 2 moves WoW's Blizzard features here one area at a time; so far: Blizzard news, item cards, boss kills, the Blizzard client, Battle.net profiles and their pages, Adventure log
+lookups and item tooltips.
 Until split phase 6 this package ships inside the QuestersBoard repo.
 """
 
@@ -36,9 +37,10 @@ class WowPack(Pack):
         return HERE / "templates"
 
     def routers(self, cfg):
+        from .adventure_lookup import routes as lookup_routes
         from .news import routes as news_routes
         from .profiles import routes as profile_routes
-        return [news_routes.router(cfg), profile_routes.router(cfg)]
+        return [news_routes.router(cfg), profile_routes.router(cfg), lookup_routes.router(cfg)]
 
     def nav_items(self, cfg):
         items = []

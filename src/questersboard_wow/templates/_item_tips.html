@@ -1,0 +1,99 @@
+{# Gear and talent tiles with tooltips (tap on phones and iPad, hover or keyboard focus on desktop).
+   Icons are Blizzard's, served by QuestersBoard: /characters/{id}/icon/{group}/{ref}. #}
+{% macro coins(sell) %}{% if sell.gold != "0" %}{{ sell.gold }}<i class="wq-coin wq-coin-g" aria-label="gold"></i> {% endif %}{% if sell.silver != "0" %}{{ sell.silver }}<i class="wq-coin wq-coin-s" aria-label="silver"></i> {% endif %}{% if sell.copper != "0" %}{{ sell.copper }}<i class="wq-coin wq-coin-c" aria-label="copper"></i>{% endif %}{% endmacro %}
+{% macro ver() %}{{ d.fetched_at.strftime("%Y%m%d%H%M%S") }}{% endmacro %}
+{% macro empty(label, side) %}
+<div class="wq-item wq-item-{{ side }} wq-item-empty"><span class="wq-item-btn"><span class="wq-icon wq-icon-none" aria-hidden="true"></span><span class="wq-item-txt"><span class="wq-item-name">Empty</span><span class="note">{{ label }}</span></span></span></div>{% endmacro %}
+{% macro slot(n, i, label, side, ed) %}{% if i %}{{ item(n, i, side, ed) }}{% else %}{{ empty(label, side) }}{% endif %}{% endmacro %}
+{% macro item(n, i, side, ed) %}{% set t = i.tip or {} %}{% set q = i.quality or "common" %}
+<div class="wq-item wq-item-{{ side }} wq-q-{{ q }}" data-tip>
+  <button type="button" class="wq-item-btn" aria-expanded="false">
+    {% if i.icon %}<img class="wq-icon" src="{{ mp }}/characters/{{ c.id }}/icon/gear/{{ n }}?v={{ ver() }}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="wq-icon wq-icon-none" aria-hidden="true"></span>{% endif %}
+    <span class="wq-item-txt"><span class="wq-item-name">{{ i.name }}</span><span class="note">{{ i.slot }}{% if i.item_level %} · Item level {{ i.item_level }}{% endif %}</span></span>
+  </button>
+  <div class="wq-tip" role="tooltip">
+    <div class="wq-tip-name">{{ i.name }}</div>
+    {% if t.binding %}<div>{{ t.binding }}</div>{% endif %}{% if t.unique %}<div>{{ t.unique }}</div>{% endif %}
+    {% if t.type or t.subtype %}<div class="wq-tip-row"><span>{{ t.type }}</span><span>{{ t.subtype }}</span></div>{% endif %}
+    {% if t.damage or t.speed %}<div class="wq-tip-row"><span>{{ t.damage }}</span><span>{{ t.speed }}</span></div>{% endif %}
+    {% if t.dps %}<div>{{ t.dps }}</div>{% endif %}{% if t.armor %}<div>{{ t.armor }}</div>{% endif %}
+    {% for st in t.stats or [] %}<div{% if st.green %} class="wq-tip-green"{% endif %}>{{ st.text }}</div>{% endfor %}
+    {% for e in i.enchants or [] %}<div class="wq-tip-green">{{ e }}</div>{% endfor %}
+    {% if t.durability %}<div>{{ t.durability }}</div>{% endif %}
+    {% for r in t.requirements or [] %}<div>{{ r }}</div>{% endfor %}
+    {% if t.level %}<div class="wq-tip-gold">{{ t.level }}</div>{% elif i.item_level %}<div class="wq-tip-gold">Item Level {{ i.item_level }}</div>{% endif %}
+    {% for sp in t.spells or [] %}<div class="wq-tip-green">{{ sp }}</div>{% endfor %}
+    {% if t.set %}<div class="wq-tip-gold">{{ t.set }}</div>{% endif %}
+    {% if t.description %}<div class="wq-tip-gold">"{{ t.description }}"</div>{% endif %}
+    {% if t.transmog %}<div class="wq-tip-pink">Transmogrified to:<br>{{ t.transmog }}</div>{% endif %}
+    {% if t.sell %}<div>Sell Price: {{ coins(t.sell) }}</div>{% endif %}
+    {% set link = ed.item_link(i.item_id) if ed else "" %}{% if link %}<a class="wq-tip-link" href="{{ link }}" target="_blank" rel="noopener noreferrer">View on Wowhead ↗</a>{% endif %}
+  </div>
+</div>{% endmacro %}
+{# The tooltip of a known recipe: the item it makes (Blizzard's tooltip lines), its reagents and
+   profession. r: the stored recipe (tip, makes, reagents, qty, item_id). #}
+{% macro recipe_tip(r, prof, ed, cls="") %}{% set t = r.tip or {} %}
+  <div class="wq-tip{% if cls %} {{ cls }}{% endif %}" role="tooltip">
+    <div class="wq-tip-name">{{ r.makes or r.name }}</div>
+    {% if r.makes %}<div class="note">Made with {{ r.name }}</div>{% endif %}
+    {% if t.binding %}<div>{{ t.binding }}</div>{% endif %}{% if t.unique %}<div>{{ t.unique }}</div>{% endif %}
+    {% if t.type or t.subtype %}<div class="wq-tip-row"><span>{{ t.type }}</span><span>{{ t.subtype }}</span></div>{% endif %}
+    {% if t.damage or t.speed %}<div class="wq-tip-row"><span>{{ t.damage }}</span><span>{{ t.speed }}</span></div>{% endif %}
+    {% if t.dps %}<div>{{ t.dps }}</div>{% endif %}{% if t.armor %}<div>{{ t.armor }}</div>{% endif %}
+    {% for st in t.stats or [] %}<div{% if st.green %} class="wq-tip-green"{% endif %}>{{ st.text }}</div>{% endfor %}
+    {% if t.durability %}<div>{{ t.durability }}</div>{% endif %}
+    {% for q in t.requirements or [] %}<div>{{ q }}</div>{% endfor %}
+    {% if t.level %}<div class="wq-tip-gold">{{ t.level }}</div>{% endif %}
+    {% for sp in t.spells or [] %}<div class="wq-tip-green">{{ sp }}</div>{% endfor %}
+    {% if t.description %}<div class="wq-tip-gold">"{{ t.description }}"</div>{% endif %}
+    {% if t.sell %}<div>Sell Price: {{ coins(t.sell) }}</div>{% endif %}
+    {% if r.reagents %}<div class="wq-tip-reagents">Reagents: {{ r.reagents }}</div>{% endif %}
+    {% if r.qty %}<div class="note">Makes {{ r.qty }} at a time</div>{% endif %}
+    <div class="note">{{ prof }} recipe</div>
+    {% set link = ed.item_link(r.item_id) if ed and r.item_id else "" %}{% if link %}<a class="wq-tip-link" href="{{ link }}" target="_blank" rel="noopener noreferrer">View on Wowhead ↗</a>{% endif %}
+  </div>{% endmacro %}
+{# A known recipe: what it makes (icon, quality colour, item tooltip) when Blizzard links one. #}
+{#   cid/v: the character id and cache version when not on its own page (Who can craft); sub: a line
+     under the name; cls: extra classes. #}
+{% macro recipe(ref, r, prof, ed, cid=none, v=none, sub="", cls="", size=28) %}{% set t = r.tip or {} %}
+{% if r.icon or r.tip or r.reagents %}<div class="wq-item wq-recipe wq-q-{{ r.quality or 'common' }}{% if cls %} {{ cls }}{% endif %}" data-tip>
+  <button type="button" class="wq-item-btn" aria-expanded="false">
+    {% if r.icon %}<img class="wq-icon" src="{{ mp }}/characters/{{ cid if cid else c.id }}/icon/recipes/{{ ref }}?v={{ v if v else ver() }}" alt="" width="{{ size }}" height="{{ size }}" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="wq-icon wq-icon-none" aria-hidden="true"></span>{% endif %}
+    <span class="wq-item-txt"><span class="wq-item-name">{{ r.name }}</span>{% if sub %}<span class="note">{{ sub }}</span>{% endif %}</span>
+  </button>
+  {{ recipe_tip(r, prof, ed) }}
+</div>{% else %}<span class="wq-recipe-plain{% if cls %} {{ cls }}{% endif %}"><span class="wq-icon wq-icon-none" aria-hidden="true"></span><span class="wq-item-txt"><span>{{ r.name }}</span>{% if sub %}<span class="note">{{ sub }}</span>{% endif %}</span></span>{% endif %}{% endmacro %}
+{% macro talent(ref, t, ed) %}
+<div class="wq-item wq-talent{% if t.rank %} wq-talent-on{% endif %}" data-tip>
+  <button type="button" class="wq-item-btn" aria-expanded="false">
+    <span class="wq-talent-icon">{% if t.icon %}<img class="wq-icon" src="{{ mp }}/characters/{{ c.id }}/icon/talents/{{ ref }}?v={{ ver() }}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="wq-icon wq-icon-none" aria-hidden="true"></span>{% endif %}{% if t.rank %}<span class="wq-rank">{{ t.rank }}</span>{% endif %}</span>
+    <span class="wq-item-txt"><span class="wq-item-name">{{ t.name }}</span>{% if t.rank %}<span class="note">Rank {{ t.rank }}</span>{% endif %}</span>
+  </button>
+  <div class="wq-tip" role="tooltip">
+    <div class="wq-tip-name wq-tip-white">{{ t.name }}</div>
+    {% if t.rank %}<div class="note">Rank {{ t.rank }}</div>{% endif %}
+    {% if t.power_cost or t.range %}<div class="wq-tip-row"><span>{{ t.power_cost }}</span><span>{{ t.range }}</span></div>{% endif %}
+    {% if t.cast_time or t.cooldown %}<div class="wq-tip-row"><span>{{ t.cast_time }}</span><span>{{ t.cooldown }}</span></div>{% endif %}
+    {% if t.description %}<div class="wq-tip-gold">{{ t.description }}</div>{% endif %}
+    {% set link = ed.spell_link(t.spell_id) if ed else "" %}{% if link %}<a class="wq-tip-link" href="{{ link }}" target="_blank" rel="noopener noreferrer">View on Wowhead ↗</a>{% endif %}
+  </div>
+</div>{% endmacro %}
+
+{# One talent in a Classic-style tree: icon with "rank/max", dimmed until a point is spent. #}
+{% macro node(ref, n, cols, ed) %}
+<div class="wq-item wq-node wq-r{{ n.row }} wq-c{{ n.col }}{% if n.rank %} wq-node-on{% endif %}{% if n.rank == n.max %} wq-node-max{% endif %}{% if n.col > cols // 2 %} wq-node-right{% endif %}" data-tip>
+  <button type="button" class="wq-item-btn" aria-expanded="false" aria-label="{{ n.name }}, rank {{ n.rank }} of {{ n.max }}">
+    {% if n.icon %}<img class="wq-icon" src="{{ mp }}/characters/{{ c.id }}/icon/tree/{{ ref }}?v={{ ver() }}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="wq-icon wq-icon-none" aria-hidden="true"></span>{% endif %}
+    <span class="wq-rank">{{ n.rank }}/{{ n.max }}</span>
+  </button>
+  <div class="wq-tip" role="tooltip">
+    <div class="wq-tip-name wq-tip-white">{{ n.name }}</div>
+    <div class="note">Rank {{ n.rank }}/{{ n.max }}</div>
+    {% for r in n.requires or [] %}<div class="wq-tip-red">Requires {{ r }}</div>{% endfor %}
+    {% if n.power_cost or n.range %}<div class="wq-tip-row"><span>{{ n.power_cost }}</span><span>{{ n.range }}</span></div>{% endif %}
+    {% if n.cast_time or n.cooldown %}<div class="wq-tip-row"><span>{{ n.cast_time }}</span><span>{{ n.cooldown }}</span></div>{% endif %}
+    {% if n.description %}<div class="wq-tip-gold">{{ n.description }}</div>{% endif %}
+    {% if n.next %}<div class="wq-tip-next">Next rank:</div><div class="wq-tip-gold">{{ n.next }}</div>{% endif %}
+    {% set link = ed.spell_link(n.spell_id) if ed else "" %}{% if link %}<a class="wq-tip-link" href="{{ link }}" target="_blank" rel="noopener noreferrer">View on Wowhead ↗</a>{% endif %}
+  </div>
+</div>{% endmacro %}

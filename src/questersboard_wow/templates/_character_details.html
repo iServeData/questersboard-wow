@@ -1,6 +1,6 @@
 {# Imported Blizzard details for one character (d = CharacterProfile, c = Character).
    owner_view: show sharing labels. visible: groups this viewer may see (owner: all). open_groups: expanded. #}
-{% import "_item_tips.html" as tips with context %}{% set ed = editions[c.edition] if editions is defined and c.edition in editions else none %}
+{% import "packs/wow/_item_tips.html" as tips with context %}{% set ed = editions[c.edition] if editions is defined and c.edition in editions else none %}
 {% set sheet_on = (b.character_sheet if b.character_sheet is defined else "off") != "off" %}{% set in_page = sheet is defined and sheet != "off" %}
 <div class="wq-details{% if sheet_on and not in_page %} dnd dnd-{{ b.character_sheet }} dnd-sheet{% endif %}">
   {% set every = cfg["blizzard"].get("auto_refresh_hours", 4) %}<p class="note">Last refreshed from Blizzard {{ ago(d.fetched_at) }} ({{ d.fetched_at.strftime("%Y-%m-%d") }}).{% if owner_view %}{% if every %} Refreshed automatically {{ "every hour" if every == 1 else "once a day" if every == 24 else "every " ~ every ~ " hours" }}; if Blizzard can't be reached for {{ cfg["blizzard"].get("data_ttl_days", 30) }} days, it's removed.{% else %} Kept up to {{ cfg["blizzard"].get("data_ttl_days", 30) }} days unless you refresh it.{% endif %}{% endif %}</p>
