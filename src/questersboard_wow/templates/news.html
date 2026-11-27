@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block crumb %}<span aria-current="page">Blizzard news</span>{% endblock %}
+{% block content %}
+{% if not art %}{% block page_head %}<div class="section-head"><span class="label"><span class="num">//</span> From Blizzard</span><h1>Blizzard news</h1></div>{% endblock %}{% endif %}
+<p class="note">{{ product }} news, hotfixes, maintenance{% if realm_on %} and realm status{% endif %}, from Blizzard's own pages. Every item links to Blizzard.{% if posts_to_discord %} The same items post to our Discord.{% endif %} <a href="{{ np }}.atom">Atom</a> · <a href="{{ np }}.xml">RSS</a> · <a href="{{ np }}.json">JSON Feed</a></p>
+{% if realm or maint %}
+<div class="bn-status">
+  {% if realm %}<div class="panel wq-card bn-stat"><span class="label">Realm status</span><p class="bn-big"><span class="bn-dot bn-dot-{{ realm.status }}" aria-hidden="true"></span>{{ realm.label }} realms {{ realm.status }}</p><p class="note">Checked {{ realm.checked }}</p></div>{% endif %}
+  {% if maint %}<div class="panel wq-card bn-stat"><span class="label">{{ "Maintenance now" if maint.now else "Next maintenance" }}</span><p class="bn-big">{{ maint.local }}</p><p class="note">{{ maint.utc }} · {{ maint.label }} · {{ "Listed by Blizzard" if maint.listed else "Usual weekly time" }} · <a href="{{ maint.url }}" target="_blank" rel="noopener">Schedule<span class="sr-only"> (opens in new tab)</span></a></p></div>{% endif %}
+</div>
+{% endif %}
+<div class="bn-filter" role="group" aria-label="Show">{% for key, label in filters %}<a class="pill{% if key == cur %} is-on{% endif %}" href="{{ np }}{% if key != 'all' %}?show={{ key }}{% endif %}"{% if key == cur %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</div>
+<ul class="wq-list bn-list">
+{% for it in items %}
+  <li class="panel wq-card bn-item bn-{{ it.kind }}" id="n{{ it.id }}">
+    {% if it.image %}<img class="wq-thumb bn-thumb" src="{{ it.image }}" alt="" loading="lazy" width="480" height="270">{% endif %}
+    <span class="sched-kind bn-kind bn-k-{{ it.kind }}">{{ it.label }}</span><span class="note">{{ it.when }} · {{ it.source }}</span>
+    <h2 class="wq-h">{% if it.url %}<a href="{{ it.url }}" target="_blank" rel="noopener">{{ it.title }}</a>{% else %}{{ it.title }}{% endif %}</h2>
+    {% if it.summary %}<p>{{ it.summary }}</p>{% endif %}
+    {% if it.url %}<p class="bn-link"><a href="{{ it.url }}" target="_blank" rel="noopener">{{ it.link_label }}<span class="sr-only"> (opens in new tab)</span></a></p>{% endif %}
+  </li>
+{% else %}<li class="note">Nothing yet. Items appear here within {{ check_minutes }} minutes of Blizzard posting them.</li>{% endfor %}
+</ul>
+<p class="btns">{% if page > 1 %}<a class="btn ghost" href="?{% if cur != 'all' %}show={{ cur }}&amp;{% endif %}page={{ page - 1 }}">Newer</a>{% endif %}{% if more %}<a class="btn ghost" href="?{% if cur != 'all' %}show={{ cur }}&amp;{% endif %}page={{ page + 1 }}">Older</a>{% endif %}</p>
+<p class="note bn-small">Blizzard's news, pictures and trademarks belong to Blizzard Entertainment. QuestersBoard shows the headline, summary and picture, and links to the full article.</p>
+{% endblock %}
