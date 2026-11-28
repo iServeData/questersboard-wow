@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 class WowPack(Pack):
     name = "wow"
     version = __version__
-    api_version = (1, 11)
+    api_version = (1, 12)
 
     def __init__(self):
         from .items.bot import ItemListener
@@ -110,6 +110,10 @@ class WowPack(Pack):
 
     # --- progression and privacy
     # --- members and characters (1.7)
+    def seed_demo(self, db, cfg, actor) -> None:
+        from .demo import seed
+        seed(db, cfg, actor)
+
     def service_client(self, cfg):
         from .blizzard.client import Blizzard
         return Blizzard(cfg)
