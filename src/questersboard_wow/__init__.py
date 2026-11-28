@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from questersboard.packs import NavItem, Pack, Periodic
+from questersboard.packs import Game, NavItem, Pack, Periodic
 
 __version__ = "1.0.0.dev0"
 
@@ -22,11 +22,18 @@ HERE = Path(__file__).resolve().parent
 class WowPack(Pack):
     name = "wow"
     version = __version__
-    api_version = (1, 7)
+    api_version = (1, 8)
 
     def __init__(self):
         from .items.bot import ItemListener
         self._items = ItemListener()             # one per process: the bot's [Item Name] listener
+
+    # --- the game: every configured edition is a WoW edition
+    def games(self):
+        from .wording import name_problem
+        return [Game("wow", "World of Warcraft", editions=(),
+                     character_fields=("realm", "ruleset", "faction", "race", "class", "level", "spec"),
+                     name_problem=name_problem)]
 
     # --- configuration
     def check_config(self, raw: dict) -> None:

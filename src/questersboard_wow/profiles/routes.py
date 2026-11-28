@@ -16,8 +16,8 @@ from questersboard.config import Config
 from questersboard.domain import audit, roster
 from questersboard.domain.errors import Invalid, NotFound
 from questersboard.models import SHARE_LEVELS, BattlenetLink, Character
-
 from questersboard_wow.blizzard.client import ApiError, Unsupported
+from questersboard_wow.wording import NAME_RE
 
 from . import account
 from . import domain as profiles
@@ -75,7 +75,7 @@ def picker_panel(s, w, sess, a, region) -> dict:
         for i, c in w.bz.offer(s, a.member_id, key, region, chars):
             # Blizzard gives characters awaiting a forced rename a placeholder like "Name1A2B3C"; WoW names
             # never have digits, so those can't be added until they're renamed in game.
-            named = bool(roster.NAME_RE.match(c.get("name") or ""))
+            named = bool(NAME_RE.match(c.get("name") or ""))
             ready = named and bool(c.get("faction") in ed.factions and c.get("race") and c.get("class"))
             rows.append({"i": i, "c": c, "ruleset": c.get("ruleset"), "named": named, "ready": ready})
             out["ready"] += ready
