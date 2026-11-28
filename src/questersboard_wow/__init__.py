@@ -1,7 +1,8 @@
 """The World of Warcraft game package for QuestersBoard.
 
 Split phase 2 moves WoW's Blizzard features here one area at a time; so far: Blizzard news, item cards, boss kills, the Blizzard client, Battle.net profiles and their pages, Adventure log
-lookups and item tooltips.
+lookups and item tooltips. Phase 3 moves WoW game data: so far the catalog files and their loader, and the wording
+core shows for Blizzard's dungeon clears (core keeps dungeons and the Guide spot as generic features).
 Until split phase 6 this package ships inside the QuestersBoard repo.
 """
 
@@ -19,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 class WowPack(Pack):
     name = "wow"
     version = __version__
-    api_version = (1, 3)
+    api_version = (1, 4)
 
     def __init__(self):
         from .items.bot import ItemListener

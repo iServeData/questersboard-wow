@@ -124,6 +124,15 @@ def drop_for_character(s: Session, character_id: int) -> None:
     s.execute(delete(BlizzardKillCount).where(BlizzardKillCount.character_id == character_id))
 
 
+def review_members(s: Session, ref: str) -> set[int]:
+    """Members with a kill count for the statistic in a review item's ref ("edition:statistic")."""
+    try:
+        sid = int(ref.split(":", 1)[1])
+    except (IndexError, ValueError):
+        return set()
+    return set(s.scalars(select(BlizzardKillCount.member_id).where(BlizzardKillCount.stat_id == sid)))
+
+
 def erase_member(s: Session, member_id: int) -> None:
     s.execute(delete(BlizzardKillCount).where(BlizzardKillCount.member_id == member_id))
     s.execute(delete(BlizzardEventKill).where(BlizzardEventKill.member_id == member_id))
