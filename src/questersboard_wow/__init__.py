@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 class WowPack(Pack):
     name = "wow"
     version = __version__
-    api_version = (1, 9)
+    api_version = (1, 10)
 
     def __init__(self):
         from .items.bot import ItemListener
@@ -30,10 +30,11 @@ class WowPack(Pack):
 
     # --- the game: every configured edition is a WoW edition
     def games(self):
+        from .rules import WowRules
         from .wording import name_problem
         return [Game("wow", "World of Warcraft", editions=(),
                      character_fields=("realm", "ruleset", "faction", "race", "class", "level", "spec"),
-                     name_problem=name_problem)]
+                     name_problem=name_problem, rules=WowRules())]
 
     # --- configuration
     def check_config(self, raw: dict) -> None:
