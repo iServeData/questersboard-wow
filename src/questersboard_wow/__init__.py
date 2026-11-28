@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 class WowPack(Pack):
     name = "wow"
     version = __version__
-    api_version = (1, 5)
+    api_version = (1, 6)
 
     def __init__(self):
         from .items.bot import ItemListener
@@ -99,6 +99,10 @@ class WowPack(Pack):
         return {"message": self._items.on_message, "raw_message_delete": self._items.on_raw_message_delete}
 
     # --- progression and privacy
+    def achievement_wording(self):
+        from .wording import ACHIEVEMENTS
+        return ACHIEVEMENTS
+
     def clear_evidence(self):
         from .kills.evidence import BlizzardClears
         return BlizzardClears()
