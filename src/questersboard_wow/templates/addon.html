@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_releases.html" import release_days %}
+{% block content %}
+{% if not art %}{% block page_head %}<div class="section-head"><span class="label"><span class="num">//</span> Add-on</span><h1>{{ ap.name }}</h1></div>{% endblock %}{% endif %}
+{% if ap.summary %}<p>{{ ap.summary }}</p>{% endif %}
+<section class="panel addon-download" aria-labelledby="addon-get">
+  <h2 class="sub" id="addon-get">Download</h2>
+  <p class="btns"><a class="btn" href="{{ ap.download_url }}" rel="noopener"{% if ap.download_name %} download="{{ ap.download_name }}"{% endif %}>Download {{ ap.version }}</a>{% if ap.source_url %} <a class="btn ghost" href="{{ ap.source_url }}" target="_blank" rel="noopener noreferrer">Source code<span class="sr-only"> (opens in new tab)</span></a>{% endif %}</p>
+  <ul class="facts">
+    <li><span>Version</span>{{ ap.version }}</li>
+    {% if ap.game_versions %}<li><span>For</span>{{ ap.game_versions }}</li>{% endif %}
+    {% if ap.download_name %}<li><span>File</span>{{ ap.download_name }}{% if ap.download_size %} · {{ ap.download_size }}{% endif %}</li>{% endif %}
+    <li><span>Price</span>Free, no account needed</li>
+  </ul>
+  {% if ap.sha256 %}<p class="note">SHA-256 of the file: <code class="addon-hash">{{ ap.sha256 }}</code>. It lets you check the download arrived intact; it doesn't make a copy from somewhere else safe, so download it only from here or the source page.</p>{% endif %}
+  {% if ap.notice %}<p class="caveat">{{ ap.notice }}</p>{% endif %}
+</section>
+<section class="panel" aria-labelledby="addon-install">
+  <h2 class="sub" id="addon-install">Install</h2>
+  <ol>
+    <li>Close the game.</li>
+    <li>Unzip the download. Move the add-on's folder into the game's <code>AddOns</code> folder. The add-on's folder, with its <code>.toc</code> file inside, goes straight into <code>AddOns</code>, not inside another folder.
+      {% if ap.addons_path_windows or ap.addons_path_mac %}<p class="addon-path-intro">Where a standard install keeps it:</p>
+      <ul class="addon-paths">
+        {% if ap.addons_path_windows %}<li><span>Windows</span><code>{% for part in ap.addons_path_windows.split("\\") %}{{ part }}{% if not loop.last %}\<wbr>{% endif %}{% endfor %}</code></li>{% endif %}
+        {% if ap.addons_path_mac %}<li><span>Mac</span><code>{% for part in ap.addons_path_mac.split("/") %}{{ part }}{% if not loop.last %}/<wbr>{% endif %}{% endfor %}</code></li>{% endif %}
+      </ul>{% endif %}
+      <p class="note">If you installed the game somewhere else, the start of the path is different. To find it, open the Battle.net app, pick World of Warcraft and the Forever version, click the gear next to Play and choose Show in Explorer (Show in Finder on a Mac). Then open <code>_forever_</code>, <code>Interface</code> and <code>AddOns</code>. If there's no <code>AddOns</code> folder yet, create it.</p></li>
+    <li>Start the game and make sure the add-on is ticked in the AddOns list on the character screen.</li>
+    <li>Type <code>/ac</code> in chat to open it.</li>
+  </ol>
+  <p class="note">The add-on keeps its log on your computer only. It doesn't connect to the internet, change how the game plays, or send anything anywhere; you choose when to export, and copy it yourself.{% if import_on %} Then <a href="{{ mp }}/chronicle/import">import your log</a> to write a story from it.{% endif %}</p>
+</section>
+<section class="wq-changelog addon-changelog" aria-labelledby="addon-changes">
+  <h2 class="sub" id="addon-changes">Changelog</h2>
+  {% if log_releases %}<p class="note">What's new and what's fixed in the add-on, newest day first; each day lists its releases, newest version first.</p>
+  {{ release_days(log_days) }}
+  {% elif log_problem %}<p class="note">{{ log_problem }}{% if ap.source_url %} <a href="{{ ap.source_url }}" rel="noopener noreferrer">Source page</a>{% endif %}</p>
+  {% else %}<p class="note">No changelog has been added yet.</p>{% endif %}
+</section>
+{% endblock %}
