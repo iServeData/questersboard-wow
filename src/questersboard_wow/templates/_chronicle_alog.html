@@ -1,0 +1,34 @@
+{% from "_macros.html" import csrf_field with context %}{# The writer's Adventure Chronicler log beside their story (the "chronicle_edit" slot); only they see it. #}{% if alog_on %}<div class="panel ac-panel" id="adventure-log">
+    <h2 class="sub">Adventure log</h2>
+    {% if alog_notice %}<p class="note" role="status">{{ alog_notice }}</p>{% endif %}
+    {% if alog %}
+    <p class="note">{{ alog_sum.title }} · {{ alog_sum.started }}{% if alog_sum.minutes is not none %} · {{ alog_sum.minutes }} min{% endif %}. Only you can see this log. <strong>Self-reported, not game-verified.</strong></p>
+    {% for wn in alog_sum.warnings %}<p class="note">{{ wn }}</p>{% endfor %}
+    {% if alog_overlap %}<p class="caveat">{{ alog_overlap }}</p>{% endif %}
+    <ol class="ac-log">{% for r in alog_rows %}<li class="ac-row ac-k-{{ r.family }} ac-i-{{ r.icon }}">
+      {% if r.note is not none %}<details><summary><time datetime="{{ r.iso }}">{{ r.time }}</time> {{ r.text }}</summary>
+        <pre class="ac-note" data-ac-note>{{ r.note }}</pre>{% if r.edited %}<p class="note">Edited after it was written.</p>{% endif %}
+        <button class="linkish" type="button" data-ac-insert hidden>Insert into The story</button></details>
+      {% elif r.details or r.links %}<details><summary><time datetime="{{ r.iso }}">{{ r.time }}</time> {{ r.text }}</summary>
+        <dl class="ac-details">{% for k, v in r.details %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+        {% for lk, lu in r.links %}<a href="{{ lu }}" rel="noopener noreferrer nofollow" target="_blank">{{ lk }}</a> {% endfor %}
+        {% if r.lookup %}<div class="ac-lookup" data-ac-lookup="{{ mp }}/chronicle/{{ e.id }}/log_lookup?seq={{ r.seq }}" hidden>
+          <button type="button" class="linkish ac-lookup-btn">Look up in Blizzard's data</button>
+          <div class="ac-lookup-out" aria-live="polite"></div></div>{% endif %}</details>
+      {% else %}<time datetime="{{ r.iso }}">{{ r.time }}</time> {{ r.text }}{% endif %}
+    </li>{% else %}<li class="note">Nothing was kept from this log.</li>{% endfor %}</ol>
+    <div class="ac-pop" id="ac-pop" role="dialog" aria-modal="false" aria-labelledby="ac-pop-title" hidden data-ac-pop>
+      <div class="ac-pop-bar" data-ac-pop-drag tabindex="0" title="Drag to move (or use the arrow keys)">
+        <h3 class="ac-pop-title" id="ac-pop-title"></h3>
+        <button class="ac-pop-x" type="button" data-ac-pop-close aria-label="Close">&times;</button>
+      </div>
+      <div class="ac-pop-body" data-ac-pop-body></div>
+    </div>
+    <p class="note">The log is for your writing only: it never fills in your story, outcome, attendance or achievements.</p>
+    <p class="btns"><a class="btn ghost" href="{{ mp }}/chronicle/import?entry={{ e.id }}">Update from a newer export</a></p>
+    <form method="post" action="{{ mp }}/chronicle/{{ e.id }}/log_remove" data-keep-story>{{ csrf_field() }}<button class="linkish" type="submit" data-confirm="Remove this log from the story? Your story text stays.">Remove the log</button></form>
+    {% else %}
+    <p class="note">Recorded this with the Adventure Chronicler add-on? Bring the log in to write from. Only you will see it.</p>
+    <p class="btns"><a class="btn ghost" href="{{ mp }}/chronicle/import?entry={{ e.id }}">Add an Adventure Chronicler log</a></p>
+    {% endif %}
+  </div>{% endif %}

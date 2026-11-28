@@ -3,7 +3,7 @@
 Split phase 2 moves WoW's Blizzard features here one area at a time; so far: Blizzard news, item cards, boss kills, the Blizzard client, Battle.net profiles and their pages, Adventure log
 lookups and item tooltips. Phase 3 moves WoW game data: so far the catalog files and their loader, and the wording
 core shows for Blizzard's dungeon clears (core keeps dungeons and the Guide spot as generic features), and the
-Adventure Chronicler add-on page with its daily version card.
+Adventure Chronicler add-on page with its daily version card and the import of its logs.
 Until split phase 6 this package ships inside the QuestersBoard repo.
 """
 
@@ -30,15 +30,18 @@ class WowPack(Pack):
     # --- configuration
     def check_config(self, raw: dict) -> None:
         from .addon.config import _addon_page
+        from .adventure_import.config import _adventure_import
         from .items.config import _item_links
         from .news.config import _blizzard_news
         _item_links(raw)
         _blizzard_news(raw)
         _addon_page(raw)
+        _adventure_import(raw)
 
     def live_sections(self):
-        from .addon.config import LIVE
-        return LIVE
+        from .addon.config import LIVE as addon_live
+        from .adventure_import.config import LIVE as import_live
+        return addon_live + import_live
 
     # --- web
     def template_dir(self):
@@ -46,11 +49,25 @@ class WowPack(Pack):
 
     def routers(self, cfg):
         from .addon import routes as addon_routes
+        from .adventure_import import routes as import_routes
         from .adventure_lookup import routes as lookup_routes
         from .news import routes as news_routes
         from .profiles import routes as profile_routes
         return [news_routes.router(cfg), profile_routes.router(cfg), lookup_routes.router(cfg),
-                addon_routes.router(cfg)]
+                addon_routes.router(cfg), import_routes.router(cfg)]
+
+    def slots(self):
+        return {"chronicle_edit": "_chronicle_alog.html"}
+
+    def slot_context(self, slot, request, s, **page):
+        if slot == "chronicle_edit":
+            from .adventure_import import routes as import_routes
+            return import_routes.editor_context(request, s, page["a"], page["e"], page["ev"])
+        return {}
+
+    def chronicle_actions(self):
+        from .adventure_import import routes as import_routes
+        return {"log_remove": import_routes.remove_log}
 
     def nav_items(self, cfg):
         items = []
@@ -59,6 +76,9 @@ class WowPack(Pack):
         ap = cfg["addon_page"]
         if ap["enabled"]:
             items.append(NavItem("chronicle", ap["name"] + " add-on", "/addon"))
+        if cfg["adventure_import"]["enabled"]:
+            items.append(NavItem("chronicle", "Import an Adventure Chronicler log", "/chronicle/import",
+                                 signed_in=True))
         return items
 
     def web_startup(self, web) -> None:
@@ -80,8 +100,10 @@ class WowPack(Pack):
         return BlizzardClears()
 
     def erase_member(self, s, member_id: int) -> None:
+        from .adventure_import import domain as adventure_import
         from .kills import domain as kills
         kills.erase_member(s, member_id)
+        return {"adventure_logs": adventure_import.erase_member(s, member_id)}   # their imported logs
 
     # --- background work and admin commands
     def job_handlers(self):

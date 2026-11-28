@@ -1,6 +1,6 @@
 """Look up in the Adventure log: Blizzard's quest and item details for one row of the writer's own imported
-log, and that row's item icons (<member_path>/chronicle/<entry>/log_lookup and /log_icon/<item>). The log,
-the import and the Chronicle story stay in core."""
+log, and that row's item icons (<member_path>/chronicle/<entry>/log_lookup and /log_icon/<item>). The log and
+its import are in ..adventure_import; the Chronicle story stays in core."""
 
 from __future__ import annotations
 
@@ -10,9 +10,10 @@ from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
 from questersboard.config import Config
-from questersboard.domain import adventure_import, chronicle
+from questersboard.domain import chronicle
 from questersboard.domain.errors import NotFound
 
+from ..adventure_import import domain as adventure_import
 from . import domain as lookup
 
 

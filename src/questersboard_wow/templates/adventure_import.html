@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field with context %}
+{% block content %}
+{% if not art %}{% block page_head %}<div class="section-head"><span class="label"><span class="num">//</span> Chronicle</span><h1>Import an Adventure Chronicler log</h1></div>{% endblock %}{% endif %}
+<p class="note">Adventure Chronicler is an add-on that keeps a private log of your adventure while you play. Bring that log here and it sits beside your story as notes to write from. Nothing is published, and nothing about the log counts toward attendance, clears, achievements or XP.</p>
+{% if not enabled %}
+<p class="caveat">Importing Adventure Chronicler logs is turned off in this community.</p>
+{% else %}
+{% if error %}<p class="caveat" role="alert"><strong>Not imported.</strong> {{ error }}</p>{% endif %}
+
+{% if step == "paste" %}
+<form method="post" enctype="multipart/form-data" class="wq-form panel" action="{{ mp }}/chronicle/import" data-ac-import>{{ csrf_field() }}
+  <input type="hidden" name="step" value="check">
+  {% if target_entry %}<input type="hidden" name="entry" value="{{ target_entry.id }}"><p class="note">The log will go beside <strong>{{ target_title }}</strong>.</p>{% endif %}
+  <label>Import code <span class="note">(in the game: the add-on's export window, Import code tab, then copy)</span>
+    <textarea name="code" rows="8" spellcheck="false" autocomplete="off" placeholder="ACX1:…" data-ac-code>{{ code }}</textarea></label>
+  <label>Or choose the file you saved <span class="note">(a .txt file with the import code; up to {{ max_kb }} KB)</span>
+    <input type="file" name="file" accept=".txt,text/plain" data-ac-file></label>
+  <p class="note" data-ac-precheck hidden aria-live="polite"></p>
+  <div class="btns"><button class="btn" type="submit">Check this log</button></div>
+  <p class="note">The site checks the code completely before keeping anything: its length and checksum (which only catch copying mistakes), then every field against the add-on's published format. Anything it doesn't recognise is refused.</p>
+</form>
+
+{% elif step == "review" %}
+<div class="panel">
+  <h2 class="sub">{{ sm.title }}</h2>
+  <p class="note">Recorded {{ sm.started }} to {{ sm.ended }}{% if sm.minutes is not none %} ({{ sm.minutes }} min){% endif %}{% if sm.game %} · {{ sm.game }}{% endif %}{% if sm.recorder_version %} · add-on {{ sm.recorder_version }}{% endif %}</p>
+  <p class="caveat"><strong>Self-reported, not game-verified.</strong> A log is what the add-on noticed on your computer. The checksum shows it wasn't damaged while copying; it can't show the adventure happened.</p>
+  {% for w in sm.warnings %}<p class="note">{{ w }}</p>{% endfor %}
+  {% if parsed.cleaned %}<p class="note">Game colour codes or hidden characters were removed from some text.</p>{% endif %}
+</div>
+{% if kind == "duplicate" %}
+<p class="caveat">You've already imported exactly this log. <a href="{{ mp }}/chronicle/{{ ex.entry_id }}">Open that story</a>.</p>
+{% else %}
+<form method="post" class="wq-form panel" action="{{ mp }}/chronicle/import">{{ csrf_field() }}
+  <input type="hidden" name="step" value="save">
+  <textarea name="code" hidden aria-hidden="true" tabindex="-1">{{ code }}</textarea>
+  <fieldset><legend>Keep these parts</legend>
+    {% for k, label in categories %}<label><input type="checkbox" name="keep" value="{{ k }}"{% if counts[k] and k in default_keep %} checked{% endif %}{% if not counts[k] %} disabled{% endif %}> {{ label }} <span class="note">({{ counts[k] }})</span></label>
+    {% endfor %}
+    <p class="note">Only what you keep is stored, and only you can see it. Character name and realm from the add-on are never kept.</p>
+  </fieldset>
+  {% if kind == "revision" %}
+    <input type="hidden" name="update" value="1">
+    <p class="caveat">You imported an earlier copy of this session into <a href="{{ mp }}/chronicle/{{ ex.entry_id }}">{{ ex_title }}</a>. Saving replaces that log with this one. Your story text isn't changed.</p>
+    <div class="btns"><button class="btn" type="submit">Update the log</button></div>
+  {% else %}
+  <fieldset><legend>Where should it go?</legend>
+    {% if stories_newest_first %}<label><input type="radio" name="target" value="story"{% if target_entry %} checked{% endif %}> Beside a story I'm writing</label>
+    <label>Story <select name="entry">{% for e2, ev2 in stories_newest_first %}<option value="{{ e2.id }}"{% if target_entry and target_entry.id == e2.id %} selected{% endif %}>{{ ev2.title }} · {{ fmt_local(ev2.start_at, ev2.timezone).split(" · ")[0] }}</option>{% endfor %}</select></label>{% endif %}
+    {% if solo_ok %}<label><input type="radio" name="target" value="new"{% if not target_entry %} checked{% endif %}> A new solo story draft</label>
+      {% if left is not none %}<p class="note">Uses one of your solo stories this week ({{ left }} left).</p>{% endif %}
+      <label>Character <select name="character_id">{% for c in chars|alpha("name") %}<option value="{{ c.id }}">{{ c.name }} · {{ c.realm_slug }}</option>{% endfor %}</select></label>
+      <label>Title <input name="title" maxlength="120" minlength="3" value="{{ sm.title }}"></label>
+      <label>What kind of adventure <select name="activity_type">{% for k2, l2 in kinds|alpha %}<option value="{{ k2 }}"{% if k2 == suggested %} selected{% endif %}>{{ l2 }}</option>{% endfor %}</select></label>
+      <p class="note">The day is taken from the log ({{ day }}). You choose the outcome when you write; nothing is filled in for you.</p>
+      <label><input type="checkbox" name="named" value="1"{% if named_default %} checked{% endif %}> Name my character in the story</label>
+    {% elif not stories_newest_first %}<p class="caveat">{{ solo_why }}</p>{% endif %}
+  </fieldset>
+  <div class="btns"><button class="btn" type="submit"{% if not stories_newest_first and not solo_ok %} disabled{% endif %}>Keep this log</button> <a class="btn ghost" href="{{ mp }}/chronicle/import">Start over</a></div>
+  {% endif %}
+</form>
+<details class="panel"><summary>Preview the log ({{ log_rows|length }} entries)</summary>
+  <ol class="ac-log">{% for r in log_rows %}<li class="ac-row ac-k-{{ r.family }} ac-i-{{ r.icon }}"><time datetime="{{ r.iso }}">{{ r.time }}</time> {{ r.text }}</li>{% endfor %}</ol>
+</details>
+{% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}
