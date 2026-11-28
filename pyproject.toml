@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "questersboard-wow"
+dynamic = ["version"]
+description = "The World of Warcraft game package for QuestersBoard"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "AGPL-3.0-only WITH an added permission (see LICENSE)" }
+# QuestersBoard core is licensed separately and isn't on PyPI; install this package into core's environment.
+# These match core's own ranges; core brings them already.
+dependencies = [
+  "cryptography>=43",
+  "discord.py>=2.4,<3",
+  "fastapi>=0.115,<1",
+  "httpx>=0.27,<1",
+  "pillow>=10",
+  "sqlalchemy>=2.0.30,<2.2",
+]
+
+[project.entry-points."questersboard.packs"]
+wow = "questersboard_wow:WowPack"
+
+[tool.setuptools.dynamic]
+version = { attr = "questersboard_wow.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+questersboard_wow = ["templates/*.html", "templates/**/*.html", "catalog/*.toml"]
