@@ -3,7 +3,8 @@
 Split phase 2 moves WoW's Blizzard features here one area at a time; so far: Blizzard news, item cards, boss kills, the Blizzard client, Battle.net profiles and their pages, Adventure log
 lookups and item tooltips. Phase 3 moves WoW game data: so far the catalog files and their loader, and the wording
 core shows for Blizzard's dungeon clears (core keeps dungeons and the Guide spot as generic features), and the
-Adventure Chronicler add-on page with its daily version card and the import of its logs.
+Adventure Chronicler add-on page with its daily version card and the import of its logs, and the [blizzard]
+settings with each edition's Blizzard details (core keeps the general edition fields).
 Until split phase 6 this package ships inside the QuestersBoard repo.
 """
 
@@ -31,8 +32,11 @@ class WowPack(Pack):
     def check_config(self, raw: dict) -> None:
         from .addon.config import _addon_page
         from .adventure_import.config import _adventure_import
+        from .blizzard.config import _blizzard, _editions
         from .items.config import _item_links
         from .news.config import _blizzard_news
+        _blizzard(raw)
+        _editions(raw)                 # first: the checks below read each edition's Blizzard namespaces
         _item_links(raw)
         _blizzard_news(raw)
         _addon_page(raw)
