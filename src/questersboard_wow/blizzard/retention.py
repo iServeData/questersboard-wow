@@ -24,6 +24,8 @@ def blizzard_ttl(s, cfg) -> None:
         "api_refreshed_at = NULL, updated_at = now() WHERE verification <> 'self_reported' "
         "AND (api_refreshed_at IS NULL OR api_refreshed_at < now() - make_interval(days => :d))"), {"d": days})
     s.execute(text("DELETE FROM api_cache WHERE fetched_at < now() - make_interval(days => :d)"), {"d": days})
+    s.execute(text("DELETE FROM api_cache WHERE expires_at < now() - make_interval(days => :d)"),
+              {"d": cfg["retention"]["api_cache_days"]})          # [retention] api_cache_days, once expired
     s.execute(text("DELETE FROM character_profiles WHERE fetched_at < now() - make_interval(days => :d)"),
               {"d": days})
     if s.scalar(text("SELECT to_regclass('blizzard_kill_counts') IS NOT NULL")):

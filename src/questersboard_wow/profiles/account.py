@@ -6,12 +6,13 @@ last battlenet_import_minutes). The verified mark lasts until [blizzard] data_tt
 """
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from questersboard.config import Config
 from questersboard.domain.timeutil import ago  # noqa: F401 - core's; re-exported
-from questersboard.models import BattlenetLink, Character
+from questersboard.models import Character
+from questersboard_wow.models import BattlenetLink
 
 DEFAULT_REGION_LABELS = {"us": "Americas & Oceania", "eu": "Europe", "kr": "Korea", "tw": "Taiwan"}
 
@@ -64,3 +65,13 @@ def status(s: Session, cfg: Config, member_id: int | None) -> dict:
         out["verified"] += n
     out["connected"] = any(r["connected"] for r in out["regions"])
     return out
+
+
+def linked(s: Session, member_id: int) -> bool:
+    """Whether the member has a Battle.net link in any region ("Remove me" says it will be forgotten)."""
+    return s.scalar(select(BattlenetLink.member_id).where(BattlenetLink.member_id == member_id).limit(1)) is not None
+
+
+def erase_member(s: Session, member_id: int) -> bool:
+    """"Remove me": forget every Battle.net link. True when there was one."""
+    return bool(s.execute(delete(BattlenetLink).where(BattlenetLink.member_id == member_id)).rowcount)

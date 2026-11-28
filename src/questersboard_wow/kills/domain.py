@@ -24,8 +24,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from questersboard.config import Config
-from questersboard.models import (Attendance, BlizzardEventKill, BlizzardKillCount, Character, Event, ProgressionReview,
-                      ReferenceOption, Signup)
+from questersboard.models import Attendance, Character, Event, ProgressionReview, ReferenceOption, Signup
+from questersboard_wow.models import BlizzardEventKill, BlizzardKillCount
 
 log = logging.getLogger(__name__)
 

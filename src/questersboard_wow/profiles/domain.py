@@ -19,7 +19,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from questersboard.config import Config
-from questersboard.models import SHARE_LEVELS, BoardPost, Character, CharacterProfile
+from questersboard.models import SHARE_LEVELS, BoardPost, Character
+from questersboard_wow.models import CharacterProfile
 from questersboard.domain import audit
 from questersboard.domain.actor import Actor
 from questersboard.domain.errors import Invalid, NotFound
@@ -1467,3 +1468,17 @@ def my_guild_links(s: Session, member_id: int) -> list[dict]:
                                                                   CharacterProfile.guild_id == g).limit(1))
         out.append({"edition": e, "region": r, "guild_id": g, "name": name or "Guild"})
     return out
+
+
+def erase_member(s: Session, member_id: int) -> int:
+    """"Remove me": delete every imported detail of the member's characters. Returns how many."""
+    return s.execute(delete(CharacterProfile).where(CharacterProfile.member_id == member_id)).rowcount
+
+
+def with_profiles(s: Session, member_id: int | None = None) -> list:
+    """[(Character, CharacterProfile)] for live characters, one member's or everyone's, by character name."""
+    q = (select(Character, CharacterProfile).join(CharacterProfile, CharacterProfile.character_id == Character.id)
+         .where(Character.archived_at.is_(None)).order_by(Character.name))
+    if member_id is not None:
+        q = q.where(Character.member_id == member_id)
+    return [tuple(r) for r in s.execute(q)]

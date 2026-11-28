@@ -35,7 +35,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from questersboard.config import Config, Edition
-from questersboard.models import ApiCache, ApiProbe, BattlenetLink, Character, ReferenceOption
+from questersboard.models import Character, ReferenceOption
+from questersboard_wow.models import ApiCache, ApiProbe, BattlenetLink
 from questersboard.secrets import get_secret
 from questersboard.domain.timeutil import now
 

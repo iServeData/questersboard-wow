@@ -6,6 +6,14 @@ from questersboard.packs import Profiles
 
 
 class WowProfiles(Profiles):
+    def profile(self, s, character_id):
+        from questersboard_wow.models import CharacterProfile
+        return s.get(CharacterProfile, character_id)
+
+    def with_profiles(self, s, member_id=None):
+        from . import domain
+        return domain.with_profiles(s, member_id)
+
     def effective_share(self, prof, ch, group):
         from . import domain
         return domain.effective_share(prof, ch, group)

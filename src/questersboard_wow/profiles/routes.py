@@ -15,7 +15,8 @@ from fastapi.responses import RedirectResponse, Response
 from questersboard.config import Config
 from questersboard.domain import audit, roster
 from questersboard.domain.errors import Invalid, NotFound
-from questersboard.models import SHARE_LEVELS, BattlenetLink, Character
+from questersboard.models import SHARE_LEVELS, Character
+from questersboard_wow.models import BattlenetLink
 from questersboard_wow.blizzard.client import ApiError, Unsupported
 from questersboard_wow.wording import NAME_RE
 

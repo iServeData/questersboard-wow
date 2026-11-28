@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 class WowPack(Pack):
     name = "wow"
     version = __version__
-    api_version = (1, 8)
+    api_version = (1, 9)
 
     def __init__(self):
         from .items.bot import ItemListener
@@ -137,11 +137,18 @@ class WowPack(Pack):
         from .kills.evidence import BlizzardClears
         return BlizzardClears()
 
-    def erase_member(self, s, member_id: int) -> None:
+    def erase_preview(self, s, member_id: int) -> dict:
+        from .profiles import account
+        return {"battlenet": account.linked(s, member_id)}
+
+    def erase_member(self, s, member_id: int) -> dict:
         from .adventure_import import domain as adventure_import
         from .kills import domain as kills
+        from .profiles import account, domain as profiles
         kills.erase_member(s, member_id)
-        return {"adventure_logs": adventure_import.erase_member(s, member_id)}   # their imported logs
+        return {"adventure_logs": adventure_import.erase_member(s, member_id),   # their imported logs
+                "character_details": profiles.erase_member(s, member_id),       # before core's characters step
+                "battlenet": account.erase_member(s, member_id)}
 
     # --- background work and admin commands
     def job_handlers(self):

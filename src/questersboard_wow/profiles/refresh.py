@@ -19,7 +19,8 @@ from questersboard.domain.errors import Invalid, NotFound
 from questersboard.domain.permissions import require_member
 from questersboard.domain.roster import ensure_member
 from questersboard.domain.timeutil import now
-from questersboard.models import Character, CharacterProfile
+from questersboard.models import Character
+from questersboard_wow.models import CharacterProfile
 from questersboard.sorting import alpha
 
 from . import domain as profiles
