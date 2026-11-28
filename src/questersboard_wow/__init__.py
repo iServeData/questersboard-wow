@@ -1,11 +1,9 @@
 """The World of Warcraft game package for QuestersBoard.
 
-Split phase 2 moves WoW's Blizzard features here one area at a time; so far: Blizzard news, item cards, boss kills, the Blizzard client, Battle.net profiles and their pages, Adventure log
-lookups and item tooltips. Phase 3 moves WoW game data: so far the catalog files and their loader, and the wording
-core shows for Blizzard's dungeon clears (core keeps dungeons and the Guide spot as generic features), and the
-Adventure Chronicler add-on page with its daily version card and the import of its logs, and the [blizzard]
-settings with each edition's Blizzard details (core keeps the general edition fields).
-Until split phase 6 this package ships inside the QuestersBoard repo.
+It brings the WoW game to QuestersBoard core: the editions, races, classes, roles and catalogs, who can join
+an event, Blizzard's character details, Battle.net links, item cards, boss kills, dungeon clears and news,
+and the Adventure Chronicler add-on page and its imports. Core finds it through the
+``questersboard.packs`` entry point and runs it when ``[packs] enabled`` includes ``"wow"``.
 """
 
 from __future__ import annotations
@@ -22,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 class WowPack(Pack):
     name = "wow"
     version = __version__
-    api_version = (1, 10)
+    api_version = (1, 11)
 
     def __init__(self):
         from .items.bot import ItemListener
@@ -112,6 +110,10 @@ class WowPack(Pack):
 
     # --- progression and privacy
     # --- members and characters (1.7)
+    def service_client(self, cfg):
+        from .blizzard.client import Blizzard
+        return Blizzard(cfg)
+
     def profiles(self):
         from .profiles.provider import WowProfiles
         return WowProfiles()
