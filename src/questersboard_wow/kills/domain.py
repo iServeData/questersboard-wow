@@ -42,7 +42,7 @@ def on(cfg: Config) -> bool:
 
 
 def mapping() -> dict[int, str]:
-    raw = tomllib.loads(resources.files("questersboard.catalog").joinpath("boss_kills.toml").read_text())
+    raw = tomllib.loads(resources.files("questersboard_wow.catalog").joinpath("boss_kills.toml").read_text())
     return {int(k): str(v) for k, v in (raw.get("stats") or {}).items()}
 
 

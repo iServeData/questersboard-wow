@@ -1,0 +1,18 @@
+# Blizzard boss kill statistics and the dungeon each one clears.
+#
+# Blizzard's statistics page (Dungeons & Raids, Boss Kills) counts each dungeon's last boss, named like
+# "Bazzalan kills (Ragefire Chasm)". QuestersBoard reads the dungeon from the brackets and matches it to
+# the edition's dungeon list. List a statistic here only when the brackets aren't enough: a dungeon with
+# wings (the brackets name the whole dungeon) or a name that differs from the list.
+#
+# Statistic ID = "Dungeon as it appears in the dungeon list". Several bosses can point to one dungeon; a
+# run that kills both counts once (the higher count is used). A statistic that matches nothing goes to
+# the admin review list (progression review list) instead of being guessed.
+
+[stats]
+1093 = "Scarlet Monastery: Cathedral"     # Scarlet Commander Mograine
+6786 = "Scarlet Monastery: Cathedral"     # High Inquisitor Whitemane
+1092 = "Shadowfang Keep"                  # Archmage Arugal
+6139 = "Razorfen Kraul"                   # Charlga Razorflank
+15027 = "Ragefire Chasm"                  # Bazzalan
+15028 = "Wailing Caverns"                 # Mutanus the Devourer
