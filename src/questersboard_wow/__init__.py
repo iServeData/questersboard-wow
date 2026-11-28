@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 class WowPack(Pack):
     name = "wow"
     version = __version__
-    api_version = (1, 6)
+    api_version = (1, 7)
 
     def __init__(self):
         from .items.bot import ItemListener
@@ -99,6 +99,25 @@ class WowPack(Pack):
         return {"message": self._items.on_message, "raw_message_delete": self._items.on_raw_message_delete}
 
     # --- progression and privacy
+    # --- members and characters (1.7)
+    def profiles(self):
+        from .profiles.provider import WowProfiles
+        return WowProfiles()
+
+    def member_context(self, s, cfg, member_id):
+        from .profiles import account
+        from .profiles import domain as profiles
+        return {"acct": account.status(s, cfg, member_id),
+                "guild_links": profiles.my_guild_links(s, member_id) if cfg["blizzard"].get("enabled") else []}
+
+    def characters_page(self, request, s, w, sess, a, q):
+        from .profiles.routes import characters_page
+        return characters_page(request, s, w, sess, a, q)
+
+    def seed_reference(self, s, cfg, edition_key):
+        from .catalog.domain import seed_edition
+        return seed_edition(s, cfg, edition_key)
+
     def achievement_wording(self):
         from .wording import ACHIEVEMENTS
         return ACHIEVEMENTS

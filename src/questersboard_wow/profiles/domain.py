@@ -24,7 +24,9 @@ from questersboard.domain import audit
 from questersboard.domain.actor import Actor
 from questersboard.domain.errors import Invalid, NotFound
 from questersboard.domain.permissions import require_member
+from questersboard.domain.page_art import silhouette_key  # noqa: F401 - core's; re-exported
 from questersboard.domain.timeutil import now
+from questersboard.sorting import craft_query
 
 
 @dataclass(frozen=True)
@@ -899,12 +901,6 @@ def cut_backdrop(body: bytes, ctype: str, threshold: int = 5, margin: float = 0.
 GEAR_PORTRAIT_KEYS = ("main-raw", "main", "inset", "avatar")
 
 
-def silhouette_key(race_key: str | None, available: frozenset[str]) -> str:
-    """The placeholder figure shown when a character has no picture: its race's, else a generic one."""
-    k = (race_key or "").strip().lower().replace(" ", "_").replace("-", "_").replace("'", "")
-    return k if k in available else "generic"
-
-
 def portrait_state(groups, visible=None) -> str:
     """For the gear centre: "picture" (one to show), "none_yet" (Portrait imported and visible, but
     Blizzard had no picture) or "hidden" (Portrait not imported, or not shared with this viewer)."""
@@ -1384,11 +1380,6 @@ def shared_with_members(s: Session, cfg: Config, actor: Actor) -> list[RosterRow
         if any(effective_share(prof, ch, g) == "members" for g in (prof.groups or {})):
             out.append(_row(ch, prof, visible_groups(prof, ch, actor.member_id, vg)))
     return out
-
-
-def craft_query(text: str | None) -> str:
-    """The "Who can craft" search, tidied: trimmed, single spaces, at most 80 characters."""
-    return " ".join((text or "").split())[:80]
 
 
 def filter_rows(rows: list[RosterRow], f: dict) -> list[RosterRow]:

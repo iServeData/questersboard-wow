@@ -33,6 +33,30 @@ def start_ctx(w) -> dict:
     return {"title": "Bring in your characters", "regions": regions}
 
 
+def characters_page(request, s, w, sess, a, q: dict):
+    """My characters, the WoW part (packs.Pack.characters_page): the Battle.net first-visit page, the picker
+    panel, imported details and their sharing helpers."""
+    from questersboard.web.routes_member import render
+    acct = account.status(s, w.cfg, a.member_id)
+    if not q["chars"] and acct["enabled"] and acct["regions"] and not q["add"] and not q["picker"]:
+        return render(request, "packs/wow/characters_start.html", {**start_ctx(w), "acct": acct})
+    pick = None
+    if q["picker"] and q["picker"] in account.sync_regions(w.cfg):
+        pick = picker_panel(s, w, sess, a, q["picker"])
+    details = profiles.profiles_for(s, a.member_id)
+    for p in details.values():
+        s.expunge(p)
+    bz = w.cfg["blizzard"]
+    return {"acct": acct, "picker": pick, "details": details, "guild_links": profiles.my_guild_links(s, a.member_id),
+            "bz_enabled": bool(bz.get("enabled")),
+            "bn_enabled": bool(bz.get("enabled") and bz.get("battlenet_link_enabled")),
+            "sync_regions": account.sync_regions(w.cfg),
+            "detail_groups": profiles.GROUPS, "detail_tabs": profiles.DETAIL_TABS, "tab_of": profiles.TAB_OF,
+            "share_labels": profiles.SHARE_LABELS, "effective_share": profiles.effective_share,
+            "stat_sections": profiles.stat_sections, "gear_columns": profiles.gear_columns,
+            "gear_portrait_key": profiles.gear_portrait_key, "share_choice": profiles.share_choice}
+
+
 def picker_panel(s, w, sess, a, region) -> dict:
     """The Add-from-Battle.net panel: what's still on offer from the member's own recent list."""
     minutes = int(w.cfg["blizzard"].get("battlenet_import_minutes", 60))

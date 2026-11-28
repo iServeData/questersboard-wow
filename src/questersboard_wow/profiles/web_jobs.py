@@ -53,7 +53,7 @@ def run_once(web) -> int:
         p = job["payload"] or {}
         try:
             with web.db.tx() as s:
-                got = commands.run_refresh(s, web.cfg, web.bz, int(p["character_id"]), int(p["member_id"]))
+                got = run_refresh(s, web.cfg, web.bz, int(p["character_id"]), int(p["member_id"]))
         except (DomainError, ApiError, Unsupported) as exc:
             _finish(web.db, job, f"not refreshed: {type(exc).__name__}")
             continue
@@ -79,3 +79,17 @@ def start(web, stop: threading.Event | None = None) -> threading.Thread:  # prag
     t = threading.Thread(target=loop, name="questersboard-web-jobs", daemon=True)
     t.start()
     return t
+
+
+def run_refresh(s: Session, cfg: Config, bz, character_id: int, member_id: int) -> str:
+    """The web service's half of /character refresh: the owner's own Refresh from Blizzard, run as the system
+    actor scoped to the owner. "refreshed", or "skipped" when the character changed hands or went."""
+    from . import domain as profiles
+    from questersboard.models import Character, CharacterProfile
+    prof = s.get(CharacterProfile, character_id)
+    ch = s.get(Character, character_id)
+    if prof is None or ch is None or ch.archived_at is not None or prof.member_id != member_id:
+        return "skipped"
+    with profiles._fresh(bz):
+        profiles.operator_refresh(s, cfg, bz, character_id)
+    return "refreshed"

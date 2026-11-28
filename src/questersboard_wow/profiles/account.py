@@ -6,13 +6,11 @@ last battlenet_import_minutes). The verified mark lasts until [blizzard] data_tt
 """
 from __future__ import annotations
 
-from datetime import datetime
-
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from questersboard.config import Config
-from questersboard.domain.timeutil import now
+from questersboard.domain.timeutil import ago  # noqa: F401 - core's; re-exported
 from questersboard.models import BattlenetLink, Character
 
 DEFAULT_REGION_LABELS = {"us": "Americas & Oceania", "eu": "Europe", "kr": "Korea", "tw": "Taiwan"}
@@ -40,18 +38,6 @@ def sync_regions(cfg: Config) -> list[str]:
             if rg not in out:
                 out.append(rg)
     return out
-
-
-def ago(when: datetime | None) -> str:
-    """'just now', '5 minutes ago', '2 days ago'."""
-    if when is None:
-        return ""
-    secs = max(0, int((now() - when).total_seconds()))
-    for size, unit in ((86400, "day"), (3600, "hour"), (60, "minute")):
-        if secs >= size:
-            n = secs // size
-            return f"{n} {unit}{'' if n == 1 else 's'} ago"
-    return "just now"
 
 
 def status(s: Session, cfg: Config, member_id: int | None) -> dict:
