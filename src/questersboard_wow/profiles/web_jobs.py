@@ -13,7 +13,7 @@ import threading
 
 from sqlalchemy import text
 
-from questersboard.domain import commands
+from .refresh import REFRESH_JOB, run_refresh
 
 log = logging.getLogger("questersboard.web.jobs")
 POLL_SECONDS = 2
@@ -27,7 +27,7 @@ def claim(db, n: int = 5) -> list[dict]:
                            WHERE done_at IS NULL AND dead_at IS NULL AND run_after <= now()
                              AND (locked_until IS NULL OR locked_until < now()) AND kind = :k
                            ORDER BY run_after LIMIT :n FOR UPDATE SKIP LOCKED)
-            RETURNING id, kind, key, payload, attempts"""), {"k": commands.REFRESH_JOB, "n": n}).mappings().all()
+            RETURNING id, kind, key, payload, attempts"""), {"k": REFRESH_JOB, "n": n}).mappings().all()
         return [dict(r) for r in rows]
 
 
@@ -79,17 +79,3 @@ def start(web, stop: threading.Event | None = None) -> threading.Thread:  # prag
     t = threading.Thread(target=loop, name="questersboard-web-jobs", daemon=True)
     t.start()
     return t
-
-
-def run_refresh(s: Session, cfg: Config, bz, character_id: int, member_id: int) -> str:
-    """The web service's half of /character refresh: the owner's own Refresh from Blizzard, run as the system
-    actor scoped to the owner. "refreshed", or "skipped" when the character changed hands or went."""
-    from . import domain as profiles
-    from questersboard.models import Character, CharacterProfile
-    prof = s.get(CharacterProfile, character_id)
-    ch = s.get(Character, character_id)
-    if prof is None or ch is None or ch.archived_at is not None or prof.member_id != member_id:
-        return "skipped"
-    with profiles._fresh(bz):
-        profiles.operator_refresh(s, cfg, bz, character_id)
-    return "refreshed"

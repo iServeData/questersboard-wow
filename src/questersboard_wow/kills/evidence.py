@@ -17,6 +17,7 @@ class BlizzardClears(ClearEvidence):
            "achievements, not for XP.")
     counted = "Blizzard counted a dungeon clear for you."
     review_kind = kills.REVIEW_KIND
+    guide_from = "for Battle.net-verified characters, from Blizzard"
 
     def on(self, cfg) -> bool:
         return kills.on(cfg)

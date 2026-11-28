@@ -61,7 +61,7 @@ class WowPack(Pack):
                 addon_routes.router(cfg), import_routes.router(cfg)]
 
     def slots(self):
-        return {"chronicle_edit": "_chronicle_alog.html"}
+        return {"account_menu": "_account_battlenet.html", "chronicle_edit": "_chronicle_alog.html"}
 
     def slot_context(self, slot, request, s, **page):
         if slot == "chronicle_edit":
@@ -92,6 +92,10 @@ class WowPack(Pack):
         watch.start(web)                   # Blizzard news checks, when [blizzard_news] is on
 
     # --- Discord
+    def discord_commands(self, tree, client, cfg) -> None:
+        from .profiles import bot as profile_bot
+        profile_bot.add_commands(tree)             # /character refresh
+
     def bot_intents(self, cfg, intents) -> str:
         return self._items.intents(cfg, intents)
 
@@ -145,11 +149,17 @@ class WowPack(Pack):
 
     def admin_commands(self, sub) -> None:
         from .addon import admin as addon_admin
+        from .blizzard import admin as blizzard_admin
         from .items import admin as item_admin
         from .news import admin as news_admin
+        blizzard_admin.add_commands(sub)
         news_admin.add_commands(sub)
         item_admin.add_commands(sub)
         addon_admin.add_commands(sub)
+
+    def housekeeping(self, s, cfg):
+        from .blizzard.retention import blizzard_ttl
+        blizzard_ttl(s, cfg)
 
     def periodic(self):
         from .addon import jobs as addon_jobs
