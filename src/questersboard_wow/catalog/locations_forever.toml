@@ -1,0 +1,9 @@
+# WoW: Forever's nine new five-player dungeons, added to the original Azeroth list (locations_vanilla).
+# Source: Blizzard, "Explore the New Dungeons of World of Warcraft: Forever"
+# (https://news.blizzard.com/en-us/article/24301455/explore-the-new-dungeons-of-world-of-warcraft-forever),
+# recorded 2026-11-29. Names as Blizzard writes them, A to Z order is applied on display.
+# source = "seed", verification = "unverified" until a Blizzard import for Forever replaces it.
+# Blizzard boss kills match these by the dungeon named in brackets ("the" is ignored); a statistic whose
+# brackets name something else goes to the admin review list (progression review list).
+dungeon = ["Hall of Thanes", "Ruins of Lordaeron", "Excavation Site", "City of Dalaran", "The Drowned City",
+  "Krol'dok Stronghold", "Alcaz Prison", "Blackmaw Hold", "Shaper's Terrace"]
