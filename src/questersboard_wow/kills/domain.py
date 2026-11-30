@@ -197,13 +197,34 @@ def _note_unknown(s: Session, edition: str, rows: list[dict]) -> None:
     from questersboard.domain import corrections
     res = Resolver(s, edition)
     for r in rows:
-        if r["quantity"] <= 0 or res.key(r["id"], r["name"]) is not None or res.is_raid(r["name"]):
+        if r["quantity"] <= 0 or res.is_raid(r["name"]):
+            continue
+        hit = res.key(r["id"], r["name"])
+        if hit is not None:
+            _close_matched(s, edition, r["id"], hit, res.decided)
             continue
         if r["id"] in res.decided:
             continue
         corrections.add_review(s, REVIEW_KIND, f"{edition}:{r['id']}", None, edition=edition, statistic=r["id"],
                                text=r["name"][:120], label=r["name"][:120],
                                why="Blizzard boss kill: which dungeon is it?")
+
+
+def _close_matched(s: Session, edition: str, stat_id: int, key: str, decided: dict) -> None:
+    """An open review item whose boss now matches the dungeon list (a newer list, or a mapping in
+    catalog/boss_kills.toml) is closed as approved for that dungeon, so it leaves the review list."""
+    if decided.get(stat_id, ("", ""))[0] != "open":
+        return
+    from questersboard.domain.timeutil import now
+    item = s.scalar(select(ProgressionReview).where(ProgressionReview.kind == REVIEW_KIND,
+                                                    ProgressionReview.ref == f"{edition}:{stat_id}",
+                                                    ProgressionReview.state == "open"))
+    if item is None:
+        return
+    item.detail = {**(item.detail or {}), "dungeon": key}
+    item.state, item.decided_at, item.decided_by = "approved", now(), "dungeon list"
+    decided[stat_id] = ("approved", key)
+    s.flush()
 
 
 def _note_events(s: Session, cfg: Config, ch: Character, changed: list[tuple[int, datetime | None]]) -> None:
