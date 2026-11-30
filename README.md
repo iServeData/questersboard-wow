@@ -14,7 +14,7 @@ QuestersBoard core runs any game. This package brings World of Warcraft to it:
 
 ## Requirements
 
-- QuestersBoard core with package interface 1.11 or later. Core is licensed separately and isn't part of
+- QuestersBoard core with package interface 1.13 or later. Core is licensed separately and isn't part of
   this repository.
 - Your own Blizzard API client. Each community registers its own client and accepts
   [Blizzard's Developer API Terms of Use](https://www.blizzard.com/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizzard-developer-api-terms-of-use).

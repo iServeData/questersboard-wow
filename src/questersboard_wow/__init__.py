@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 class WowPack(Pack):
     name = "wow"
     version = __version__
-    api_version = (1, 12)
+    api_version = (1, 13)
 
     def __init__(self):
         from .items.bot import ItemListener
@@ -67,7 +67,19 @@ class WowPack(Pack):
                 addon_routes.router(cfg), import_routes.router(cfg)]
 
     def slots(self):
-        return {"account_menu": "_account_battlenet.html", "chronicle_edit": "_chronicle_alog.html"}
+        from .legal_dates import SLOT_TEMPLATES
+        return {"account_menu": "_account_battlenet.html", "chronicle_edit": "_chronicle_alog.html", **SLOT_TEMPLATES}
+
+    def legal_sections(self, page, cfg):
+        if page == "help":
+            return [("characters", "details", "Character details and guild pages")] if cfg["blizzard"]["enabled"] else []
+        if page == "terms":
+            return [("moderation", "blizzard", "Not affiliated with Blizzard")]
+        return []
+
+    def legal_dates(self):
+        from .legal_dates import legal_dates
+        return legal_dates()
 
     def slot_context(self, slot, request, s, **page):
         if slot == "chronicle_edit":
