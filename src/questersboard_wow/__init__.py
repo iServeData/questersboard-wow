@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 class WowPack(Pack):
     name = "wow"
     version = __version__
-    api_version = (1, 13)
+    api_version = (1, 14)
 
     def __init__(self):
         from .items.bot import ItemListener
@@ -80,6 +80,10 @@ class WowPack(Pack):
     def legal_dates(self):
         from .legal_dates import legal_dates
         return legal_dates()
+
+    def form_hints(self, form, cfg):
+        from .wording import FORM_HINTS
+        return FORM_HINTS.get(form, {})
 
     def slot_context(self, slot, request, s, **page):
         if slot == "chronicle_edit":

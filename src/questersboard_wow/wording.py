@@ -23,3 +23,16 @@ ACHIEVEMENTS = {
                               "Battle.net-verified characters. A dungeon with wings is cleared once every wing is; "
                               "clearing it again raises its level"},
 }
+
+
+# Hint cards beside Plan an event's sections. They only explain this form.
+FORM_HINTS = {
+    "event": {
+        "game": ("Who can join", "Edition, ruleset and faction decide which characters can sign up. Members only "
+                                 "see their characters that fit."),
+        "what": ("What you're running", "Type, dungeons and levels show on the Discord post. Levels also limit "
+                                        "which characters can join."),
+        "signups": ("Spots and roles", "Open confirms a spot when someone joins; Approval lets hosts choose. Guides "
+                                       "are extra spots for members who have cleared the dungeon."),
+    },
+}
