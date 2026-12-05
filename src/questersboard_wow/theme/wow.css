@@ -1,0 +1,117 @@
+/* The WoW package's theme stylesheet (themes.py), loaded after questersboard.css on every page.
+   Character pages drawn as a character sheet ([branding] character_sheet, default from theme.toml). */
+.dnd{--ink:#2a1d12;--ink-soft:#5a4632;--rule:#7a5a36;--sheet:#efe3c6;--box:#f7eedb;--accent:#8c1c13;--head-font:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--body-font:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif}
+.dnd-head{position:relative;display:grid;grid-template-columns:minmax(220px,1fr) 2.2fr;gap:14px 22px;align-items:end;margin:6px 0 16px;padding:18px 22px;border:2px solid var(--rule);background:var(--sheet);color:var(--ink);font-family:var(--body-font)}
+.dnd-head::before{content:"";position:absolute;inset:4px;border:1px solid var(--rule);pointer-events:none;opacity:.55}
+.dnd-name h1{margin:0;padding:0 0 4px;border-bottom:1px solid var(--ink-soft);font-family:var(--head-font);font-weight:700;font-variant:small-caps;letter-spacing:.04em;text-transform:none;font-size:2rem;line-height:1.1;color:var(--ink)}
+.dnd-lab,.dnd-fields dt{display:block;margin-top:3px;font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft)}
+.dnd-fields{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 18px;margin:0}
+.dnd-fields div{min-width:0}
+.dnd-fields dd{margin:0;padding:0 0 3px;border-bottom:1px solid var(--ink-soft);font-size:1.02rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.dnd-fields dd a{color:inherit}
+.dnd-wide{grid-column:span 2}
+.dnd-badges{display:flex;gap:14px;flex-wrap:wrap;margin:.3em 0 .6em}
+.dnd-badge{display:flex;align-items:center;gap:10px;padding:4px 14px 4px 4px;border:1px solid var(--rule);border-radius:999px;background:var(--box)}
+.dnd-badge b{display:grid;place-items:center;min-width:44px;height:44px;border:2px solid var(--rule);border-radius:50%;font-family:var(--head-font);font-size:1.25rem;color:var(--ink)}
+.dnd-badge span{font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
+.dnd .wq-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.dnd .wq-stat-block{padding:10px 12px 12px;border:1px solid var(--rule);background:var(--box)}
+.dnd .wq-stat-title{margin:0 0 .5em;padding-bottom:4px;border-bottom:1px solid var(--rule);font-family:var(--head-font);font-variant:small-caps;text-transform:none;letter-spacing:.06em;font-size:1rem;opacity:1;color:var(--accent)}
+.dnd .wq-stat{border-bottom:1px dotted var(--rule)}
+.dnd .wq-stat:last-child{border-bottom:0}
+.dnd .dnd-b-attributes{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:12px;background:transparent;border:0;padding:0}
+.dnd .dnd-b-attributes .wq-stat-title{grid-column:1/-1;margin:0}
+.dnd .dnd-b-attributes .wq-stat{flex-direction:column-reverse;align-items:center;justify-content:center;gap:4px;padding:12px 6px 10px;border:2px solid var(--rule);border-radius:10px 10px 22px 22px;background:var(--box);text-align:center}
+.dnd .dnd-b-attributes .wq-stat:last-child{border-bottom:2px solid var(--rule)}
+.dnd .dnd-b-attributes dd{font-family:var(--head-font);font-size:2rem;line-height:1;font-weight:700;color:var(--ink)}
+.dnd .dnd-b-attributes dt{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;opacity:1;color:var(--ink-soft)}
+.dnd .dnd-b-basics .wq-stat{display:grid;grid-template-columns:1fr auto;align-items:baseline}
+.dnd .dnd-b-basics dd{font-family:var(--head-font);font-size:1.35rem;font-weight:700}
+@media (max-width:760px){
+  .dnd-head{grid-template-columns:1fr;padding:14px 14px}
+  .dnd-fields{grid-template-columns:repeat(2,1fr)}
+  .dnd-name h1{font-size:1.6rem}
+  .dnd .wq-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dnd .dnd-b-attributes{grid-template-columns:repeat(3,1fr)}
+  .dnd .dnd-b-attributes dd{font-size:1.6rem}
+}
+.dnd .wq-stats{grid-template-columns:repeat(5,minmax(0,1fr))}
+.dnd .dnd-b-attributes{order:-1}
+.dnd .dnd-b-attributes .wq-stat-title{padding-bottom:4px;border-bottom:1px solid var(--rule);color:var(--accent);font-family:var(--head-font);font-variant:small-caps;text-transform:none;font-size:1rem;letter-spacing:.06em}
+@media (max-width:760px){.dnd .wq-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.dnd-badges{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.dnd-badge{min-width:0;flex-direction:column;justify-content:flex-start;gap:6px;padding:8px 4px 10px;border-radius:14px;text-align:center}.dnd-badge b{min-width:40px;height:40px;font-size:1.05rem}.dnd-badge span{font-size:.6rem;letter-spacing:.06em;line-height:1.25;overflow-wrap:anywhere}}
+.dnd-tome{--ink:#f1e4c4;--ink-soft:#bfa77a;--rule:#a7833f;--sheet:#17110d;--box:#211812;--accent:#e0b25a}
+.dnd-tome .dnd-head{background:#17110d linear-gradient(180deg,rgba(167,131,63,.08),transparent)}
+.dnd-tome .dnd-head::before{opacity:.6}
+.dnd-tome .dnd-sheet,.dnd-sheet.dnd-tome{position:relative;padding:22px 24px;background:var(--sheet) linear-gradient(180deg,rgba(167,131,63,.06),rgba(0,0,0,.2));color:var(--ink);border:2px solid var(--rule);border-radius:2px;font-family:var(--body-font)}
+.dnd-tome .dnd-sheet::before,.dnd-sheet.dnd-tome::before{content:"";position:absolute;inset:5px;border:1px solid var(--rule);opacity:.45;pointer-events:none}
+.dnd-tome .note{color:var(--ink-soft);opacity:1}
+.dnd-tome a{color:var(--accent)}
+.dnd-tome .wq-tabs{border:1px solid var(--rule);border-radius:0;background:rgba(0,0,0,.35);padding:3px}
+.dnd-tome .wq-tab{border-radius:0;font-family:var(--head-font);font-variant:small-caps;letter-spacing:.05em;font-size:1.02rem;color:var(--ink-soft);opacity:1}
+.dnd-tome .wq-tabs-horde .wq-tab[aria-selected="true"]{background:#8c1c13;color:#f7e7c3;box-shadow:inset 0 0 0 1px var(--rule)}
+.dnd-tome .wq-detail-group{margin:16px 0 0}
+.dnd-tome .wq-detail-group>summary{list-style:none;position:relative;display:flex;align-items:baseline;gap:8px;padding:5px 14px;background:linear-gradient(90deg,#7a1810,#5a120c 70%,rgba(90,18,12,0));border-left:3px solid var(--rule);font-family:var(--head-font);font-variant:small-caps;letter-spacing:.06em;font-size:1.12rem;color:#f7e7c3}
+.dnd-tome .wq-detail-group>summary::-webkit-details-marker{display:none}
+.dnd-tome .wq-detail-group>summary .note{font-family:var(--body-font);font-variant:normal;font-size:.8rem;letter-spacing:0;color:#e3c99a}
+.dnd-tome .wq-item-btn{background:var(--box);border:1px solid rgba(167,131,63,.55);border-radius:2px}
+.dnd-tome .wq-item-btn:hover,.dnd-tome .wq-item.is-open .wq-item-btn{border-color:var(--rule);box-shadow:inset 0 0 0 1px var(--rule)}
+.dnd-tome .wq-item-empty .wq-item-btn{opacity:.75;border-style:dashed}
+.dnd-tome .wq-q-common .wq-item-name{color:var(--ink)}
+.dnd-tome .wq-stat-title{color:var(--accent)}
+.dnd-tome .dnd-b-attributes .wq-stat{box-shadow:inset 0 0 0 3px var(--sheet),inset 0 0 0 4px rgba(167,131,63,.5)}
+.dnd-tome .dnd-badge b{color:var(--accent)}
+.dnd-tome .wq-silhouette{filter:sepia(.6) brightness(.8)}
+.dnd-tome .wq-placeholder-note{background:var(--box);color:var(--ink);border:1px solid var(--rule)}
+.dnd-tome .wq-talent-on .wq-icon{border-color:var(--accent)}
+@media (max-width:760px){.dnd-tome .wq-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}.dnd-tome .wq-tab{padding:6px 4px;font-size:.92rem}}
+.dnd-parchment .dnd-sheet,.dnd-sheet.dnd-parchment{position:relative;padding:22px 24px;background:var(--sheet) linear-gradient(180deg,rgba(255,255,255,.18),rgba(120,80,30,.08));color:var(--ink);border:2px solid var(--rule);border-radius:2px;font-family:var(--body-font);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.dnd-parchment .dnd-sheet::before,.dnd-sheet.dnd-parchment::before{content:"";position:absolute;inset:5px;border:1px solid var(--rule);opacity:.5;pointer-events:none}
+.dnd-parchment .dnd-sheet .note,.dnd-sheet.dnd-parchment .note{color:var(--ink-soft);opacity:1}
+.dnd-parchment .dnd-sheet a,.dnd-sheet.dnd-parchment a,.dnd-parchment .dnd-head a{color:var(--accent)}
+.dnd-parchment .wq-tabs{border:0;border-bottom:2px solid var(--rule);border-radius:0;background:none;padding:0;gap:0;display:flex}
+.dnd-parchment .wq-tab{border:1px solid var(--rule);border-bottom:0;border-radius:6px 6px 0 0;margin-right:-1px;padding:7px 18px;font-family:var(--head-font);font-variant:small-caps;letter-spacing:.05em;font-size:1.02rem;color:var(--ink-soft);background:rgba(122,90,54,.08);opacity:1}
+.dnd-parchment .wq-tab:hover{background:rgba(122,90,54,.18)}
+.dnd-parchment .wq-tabs-horde .wq-tab[aria-selected="true"]{background:var(--accent);color:#f7eedb;border-color:var(--accent)}
+.dnd-parchment .wq-tab:focus-visible{outline-color:var(--accent)}
+.dnd-parchment .wq-detail-group{margin:14px 0 0}
+.dnd-parchment .wq-detail-group>summary{list-style:none;display:flex;align-items:baseline;gap:8px;padding:4px 10px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);background:rgba(122,90,54,.1);font-family:var(--head-font);font-variant:small-caps;letter-spacing:.06em;font-size:1.12rem;color:var(--accent)}
+.dnd-parchment .wq-detail-group>summary::-webkit-details-marker{display:none}
+.dnd-parchment .wq-detail-group>summary::before{content:"\25C6";font-size:.7em;color:var(--rule)}
+.dnd-parchment .wq-detail-group>summary .note{font-family:var(--body-font);font-variant:normal;font-size:.8rem;letter-spacing:0}
+.dnd-parchment .wq-item-btn{background:var(--box);border:1px solid var(--rule);border-radius:2px}
+.dnd-parchment .wq-item-btn:hover,.dnd-parchment .wq-item.is-open .wq-item-btn{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.dnd-parchment .wq-item-empty .wq-item-btn{opacity:.8;border-style:dashed}
+.dnd-parchment .wq-icon{border:1px solid var(--ink)}
+.dnd-parchment .wq-icon-none{background:rgba(122,90,54,.12)}
+.dnd-parchment .wq-q-common .wq-item-name{color:var(--ink)}
+.dnd-parchment .wq-q-uncommon .wq-item-name{color:#1d6b10}.dnd-parchment .wq-q-uncommon .wq-icon{border-color:#1d6b10}
+.dnd-parchment .wq-q-rare .wq-item-name{color:#0d4f9e}.dnd-parchment .wq-q-rare .wq-icon{border-color:#0d4f9e}
+.dnd-parchment .wq-q-epic .wq-item-name{color:#6a1fa8}
+.dnd-parchment .wq-tip{font-family:system-ui,sans-serif}
+.dnd-parchment .wq-on-stand::before,.dnd-parchment .wq-on-stand::after{background:radial-gradient(ellipse,rgba(90,70,50,.35),rgba(90,70,50,.08) 70%,transparent);box-shadow:none}
+.dnd-parchment .wq-silhouette{filter:sepia(1) brightness(.55)}
+.dnd-parchment .wq-placeholder-note{background:var(--box);color:var(--ink);border:1px solid var(--rule)}
+.dnd-parchment .wq-talent-on .wq-icon{border-color:var(--accent)}
+.dnd-parchment .wq-rank{background:var(--accent);color:#fff}
+.dnd-parchment .btn.ghost{border-color:var(--rule)}
+@media (max-width:760px){
+  .dnd-parchment .wq-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;border-bottom:0}
+  .dnd-parchment .wq-tab{border:1px solid var(--rule);border-radius:4px;margin:0;padding:6px 4px;font-size:.92rem}
+}
+.dnd-plain{--ink:#eef0f3;--ink-soft:#a9b0b9;--rule:rgba(196,40,28,.6);--sheet:rgba(255,255,255,.02);--box:rgba(0,0,0,.28);--accent:#e0574a;--head-font:inherit;--body-font:inherit}
+.dnd-plain .dnd-name h1{font-variant:normal;text-transform:uppercase;letter-spacing:.06em;font-size:1.7rem}
+.dnd-plain .dnd-head{border-width:1px;border-color:rgba(255,255,255,.18);border-top:3px solid #9e1b12}
+.dnd-plain .dnd-head::before{display:none}
+.dnd-plain .dnd-fields dd{border-bottom-color:rgba(255,255,255,.2)}
+.dnd-plain .dnd-name h1{border-bottom-color:rgba(255,255,255,.2)}
+.dnd-plain .wq-detail-group>summary{padding:4px 0 4px 10px;border-left:3px solid #9e1b12;font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-size:.92rem}
+.dnd-plain .wq-detail-group{margin-top:14px}
+.dnd-plain .wq-stat-block{border-color:rgba(255,255,255,.14)}
+.dnd-plain .wq-stat-title,.dnd-plain .dnd-b-attributes .wq-stat-title{font-variant:normal;text-transform:uppercase;font-size:.78rem;letter-spacing:.08em;border-bottom-color:rgba(255,255,255,.14)}
+.dnd-plain .wq-stat{border-bottom-color:rgba(255,255,255,.08)}
+.dnd-plain .dnd-b-attributes .wq-stat{border:1px solid rgba(255,255,255,.18);border-top:3px solid #9e1b12;border-radius:4px}
+.dnd-plain .dnd-b-attributes .wq-stat:last-child{border-bottom:1px solid rgba(255,255,255,.18)}
+.dnd-plain .dnd-badge{border-color:rgba(255,255,255,.18)}
+.dnd-plain .dnd-badge b{border-color:#9e1b12;font-size:1.1rem}
+.dnd-plain .wq-detail-group>summary .note{text-transform:none;letter-spacing:0;font-weight:400}

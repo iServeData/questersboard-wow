@@ -57,6 +57,9 @@ class WowPack(Pack):
     def template_dir(self):
         return HERE / "templates"
 
+    def theme_dir(self):                   # 1.19: theme.toml and wow.css (core's words and pages as they are)
+        return HERE / "theme"
+
     def routers(self, cfg):
         from .addon import routes as addon_routes
         from .adventure_import import routes as import_routes

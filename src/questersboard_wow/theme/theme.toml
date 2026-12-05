@@ -1,0 +1,6 @@
+# The WoW package's theme (QuestersBoard core themes.py). Anything left out uses core's plain theme; a
+# [branding] setting in the config still wins.
+body_class = "theme-wow"
+board_look = "paper"            # board posts as weathered parchment notices on a wood board
+character_sheet = "tome"        # character pages as a dark character sheet with gold rules
+stylesheet = "wow.css"
