@@ -30,4 +30,4 @@ version = { attr = "questersboard_wow.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-questersboard_wow = ["templates/*.html", "templates/**/*.html", "catalog/*.toml", "theme/*"]
+questersboard_wow = ["templates/*.html", "templates/**/*.html", "catalog/*.toml", "theme/*", "theme/pages/*.html"]
