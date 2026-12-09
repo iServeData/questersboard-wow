@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 import secrets as pysecrets
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
@@ -253,6 +253,8 @@ def router(cfg: Config) -> APIRouter:
             unknown = sum(1 for x in mine if x["zone"] == qmod.NOT_YET)
             srcs = qmod.sources(w.cfg, prof)
             ctx = {"title": f"{ch.name}: completed quests", "cid": ch.id, "cname": ch.name,
+                   "cclass": (ch.class_key or "").replace("_", " ").title(),
+                   "crace": (ch.race_key or "").replace("_", " ").title(),
                    "ed_name": w.cfg.edition(prof.edition).name, "total": len(mine), "query": q,
                    "groups": qmod.grouped(mine, q, show), "show": show, "shows": qmod.SHOW,
                    "summary": qmod.summary(mine), "other": other, "lists": lists, "choices": choices,
@@ -261,6 +263,31 @@ def router(cfg: Config) -> APIRouter:
                    "own_zones": any(x[3] for x in srcs),
                    "zone_from": " then ".join(x[2] for x in srcs if not x[3])}
         return render(request, "packs/wow/quests.html", ctx)
+
+    @r.get(mp + "/characters/{character_id}/quests/icon/{item_id}")
+    def character_quest_icon(request: Request, character_id: int, item_id: int):
+        """A reward item's icon for the quest popups, fetched by QuestersBoard so pages load images only from
+        this site. Only items a looked-up completed quest of this character rewards, and only with Progress
+        visible to the viewer."""
+        from . import quests as qmod
+        sess, a = session_or_login(request, bucket="i")
+        w = W(request)
+        with w.db.tx() as s:
+            ch, prof, vis = profiles.view_character(s, w.cfg, a, character_id)
+            if "progress" not in vis:
+                raise NotFound("Icon not found.")
+            done = qmod.cached(s, w.cfg, prof, [q[0] for q in qmod.quest_list(prof)])
+            if item_id not in {i for d in done.values() for i in qmod.reward_ids(d.get("info") or {})}:
+                raise NotFound("Icon not found.")
+            card = qmod.reward_cards(s, w.cfg, prof, [item_id])[0].get(item_id) or {}
+            url = str(card.get("icon") or "")
+        hosts = set(w.cfg["blizzard"].get("render_image_hosts", ["render.worldofwarcraft.com"]))
+        if not url.startswith("https://") or urlsplit(url).hostname not in hosts:
+            raise NotFound("Icon not found.")
+        got = w.bz.fetch_icon(url)
+        if got is None:
+            raise NotFound("Blizzard didn't send this icon.")
+        return Response(got[0], media_type=got[1], headers={"Cache-Control": "private, max-age=86400"})
 
     @r.get(mp + "/characters/{character_id}/portrait/{key}")
     def character_portrait(request: Request, character_id: int, key: str):

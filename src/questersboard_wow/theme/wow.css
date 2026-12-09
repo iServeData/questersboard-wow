@@ -161,6 +161,27 @@
 .wq-quest-board .wq-quest-foot{border-top-color:rgba(78,58,34,.45)}
 .wq-quest-board .wq-coin{box-shadow:0 0 0 1px rgba(43,28,12,.6)}
 @media (max-width:760px){.wq-quest-board{padding:6px 10px}}
+/* Reward items in a quest popup: their own item tooltip (dark, like the crafting popups), shown only for the
+   item under the pointer, focus or tap, never by the quest popup around it. */
+.wq-quest-rewards{display:flex;flex-direction:column;gap:2px;margin:.15rem 0}
+.wq-quest-reward{position:relative}
+.wq-quest-reward .wq-item-btn{display:inline-flex;align-items:center;width:auto;max-width:100%;gap:.45rem;padding:1px 4px;background:none;border-color:transparent;font-weight:600}
+.wq-quest-reward .wq-icon{width:28px;height:28px;border-radius:3px}
+.wq-quest-reward-plain{display:flex;align-items:center;gap:.45rem;padding:1px 4px;font-weight:600}
+.wq-quest-board .wq-quest-reward .wq-item-btn{color:#1e1308}
+.wq-quest-board .wq-quest-reward .wq-item-btn:hover,.wq-quest-board .wq-quest-reward.is-open .wq-item-btn{border-color:#8a6428}
+.wq-quest-board .wq-quest-reward.wq-q-uncommon .wq-item-name{color:#1a6b00}
+.wq-quest-board .wq-quest-reward.wq-q-rare .wq-item-name{color:#004a9e}
+.wq-quest-board .wq-quest-reward.wq-q-epic .wq-item-name{color:#6a1b9a}
+.wq-quest-row .wq-quest-tip .wq-quest-reward .wq-tip{display:none;left:2rem;top:calc(100% + 2px);width:280px;z-index:5;color:#e8e2d4;font-family:inherit}
+.wq-quest-row .wq-quest-tip .wq-quest-reward.is-open>.wq-tip,.wq-quest-row .wq-quest-tip .wq-quest-reward:focus-within>.wq-tip{display:block}
+@media (hover:hover){.wq-quest-row .wq-quest-tip .wq-quest-reward:hover>.wq-tip{display:block}}
+.wq-quest-board .wq-quest-tip .wq-quest-reward .wq-tip .wq-tip-name{color:#fff;font-family:inherit;font-size:1rem}
+.wq-quest-board .wq-quest-tip .wq-quest-reward.wq-q-poor .wq-tip .wq-tip-name{color:#9d9d9d}
+.wq-quest-board .wq-quest-tip .wq-quest-reward.wq-q-uncommon .wq-tip .wq-tip-name{color:#1eff00}
+.wq-quest-board .wq-quest-tip .wq-quest-reward.wq-q-rare .wq-tip .wq-tip-name{color:#3d9bff}
+.wq-quest-board .wq-quest-tip .wq-quest-reward.wq-q-epic .wq-tip .wq-tip-name{color:#c36bff}
+@media (max-width:760px){.wq-quest-row .wq-quest-tip .wq-quest-reward .wq-tip{width:auto;left:auto}}
 .wq-quest-compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
 @media (max-width:900px){.wq-quest-compare{grid-template-columns:1fr}}
 .wq-quest-col h2{font-size:1.1rem}

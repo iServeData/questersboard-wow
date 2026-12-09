@@ -103,8 +103,9 @@ def _money(copper) -> str:
     return " ".join(f"{n}{u}" for n, u in ((g, "g"), (sv, "s"), (c, "c")) if n)
 
 
-def _reward_items(node) -> list[str]:
-    """Item names anywhere under rewards.items, whatever the exact nesting (UNVERIFIED for Forever)."""
+def _reward_items(node, ids: list | None = None) -> list[str]:
+    """Item names anywhere under rewards.items, whatever the exact nesting (UNVERIFIED for Forever). With
+    ids, also appends [item ID, name, quantity] for each one Blizzard gives an ID (for its item popup)."""
     names: list[str] = []
 
     def walk(x, depth=0):
@@ -119,6 +120,9 @@ def _reward_items(node) -> list[str]:
             if nm:
                 q = x.get("quantity")
                 names.append(nm[:120] + (f" x{q}" if isinstance(q, int) and q > 1 else ""))
+                iid = it.get("id")
+                if ids is not None and isinstance(iid, int) and not isinstance(iid, bool) and iid > 0:
+                    ids.append([iid, nm[:120], q if isinstance(q, int) and q > 1 else 1])
                 return
             for v in x.values():
                 if isinstance(v, (list, dict)):
@@ -167,9 +171,12 @@ def parse_quest(body: dict) -> dict:
             reps.append(_label(r_["reward"])[:60] + (f" +{v:,}" if isinstance(v, int) else ""))
     if reps:
         q["reputation"] = ", ".join(reps[:6])
-    its = _reward_items(rw.get("items"))
+    rids: list = []
+    its = _reward_items(rw.get("items"), rids)
     if its:
         q["reward_items"] = ", ".join(its)   # not "items": templates would read dict.items
+    if rids:
+        q["reward_ids"] = rids               # [[item ID, name, quantity]]: the popup's item tooltips
     return q
 
 

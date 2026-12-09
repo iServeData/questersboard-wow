@@ -2,6 +2,28 @@
 {#- WoW package: Completed quests by zone, and Compare with another character (profiles/quests.py). Every list
     comes from Blizzard's completed quests and quest lookup; nothing is guessed. -#}
 {% import "_money.html" as money %}
+{#- A reward item inside a quest popup, with Blizzard's item tooltip like the crafting popups (hover, keyboard
+    focus or tap). r: {id, name, qty, card} from profiles/quests.py rows; card is None until looked up. -#}
+{% macro reward_item(r) %}{% set f = r.card %}{% set t = (f.tip if f else none) or {} %}
+{% if f %}<div class="wq-item wq-quest-reward wq-q-{{ f.quality or 'common' }}" data-tip>
+  <button type="button" class="wq-item-btn" aria-expanded="false">{% if f.icon %}<img class="wq-icon" src="{{ mp }}/characters/{{ cid }}/quests/icon/{{ r.id }}" alt="" width="28" height="28" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="wq-icon wq-icon-none" aria-hidden="true"></span>{% endif %}<span class="wq-item-name">{{ r.name }}{% if r.qty > 1 %} ×{{ r.qty }}{% endif %}</span></button>
+  <div class="wq-tip" role="tooltip">
+    <div class="wq-tip-name">{{ f.name or r.name }}</div>
+    {% if t.binding %}<div>{{ t.binding }}</div>{% endif %}{% if t.unique %}<div>{{ t.unique }}</div>{% endif %}
+    {% if t.type or t.subtype %}<div class="wq-tip-row"><span>{{ t.type }}</span><span>{{ t.subtype }}</span></div>{% endif %}
+    {% if t.damage or t.speed %}<div class="wq-tip-row"><span>{{ t.damage }}</span><span>{{ t.speed }}</span></div>{% endif %}
+    {% if t.dps %}<div>{{ t.dps }}</div>{% endif %}{% if t.armor %}<div>{{ t.armor }}</div>{% endif %}
+    {% for st in t.stats or [] %}<div{% if st.green %} class="wq-tip-green"{% endif %}>{{ st.text }}</div>{% endfor %}
+    {% if t.durability %}<div>{{ t.durability }}</div>{% endif %}
+    {% for q in t.requirements or [] %}<div>{{ q }}</div>{% endfor %}
+    {% if t.level %}<div class="wq-tip-gold">{{ t.level }}</div>{% endif %}
+    {% for sp in t.spells or [] %}<div class="wq-tip-green">{{ sp }}</div>{% endfor %}
+    {% if t.set %}<div class="wq-tip-gold">{{ t.set }}</div>{% endif %}
+    {% if t.description %}<div class="wq-tip-gold">"{{ t.description }}"</div>{% endif %}
+    {% if t.transmog %}<div class="wq-tip-transmog">{{ t.transmog }}</div>{% endif %}
+    {% if t.sell %}<div>Sell Price: {{ money.coins(t.sell) }}</div>{% endif %}
+  </div>
+</div>{% else %}<div class="wq-quest-reward wq-quest-reward-plain"><span class="wq-icon wq-icon-none" aria-hidden="true"></span><span class="wq-item-name">{{ r.name }}{% if r.qty > 1 %} ×{{ r.qty }}{% endif %}</span> <span class="note">(details not looked up yet)</span></div>{% endif %}{% endmacro %}
 {#- One quest row with its popup (the shared gear-tooltip behaviour: hover or keyboard focus, tap on phones).
     e: a grouped entry (profiles/quests.py _entries). -#}
 {% macro quest_row(e) %}{% set i = e.info %}
@@ -10,8 +32,9 @@
   <div class="wq-tip wq-quest-tip" role="tooltip">
     <div class="wq-tip-name wq-tip-gold">{{ e.name }}</div>
     {% if i.min_level or i.zone or i.faction %}<div class="note">{% if i.min_level %}Requires level {{ i.min_level }}{% if i.max_level %} to {{ i.max_level }}{% endif %}{% endif %}{% if i.zone %}{{ " · " if i.min_level }}{{ i.zone }}{% endif %}{% if i.faction %}{{ " · " if i.min_level or i.zone }}{{ i.faction }}{% endif %}</div>{% endif %}
-    {% if i.description %}<p class="wq-quest-desc">{{ i.description|replace("{name}", cname) }}</p>{% endif %}
-    {% if i.reward_items %}<div class="wq-tip-gold wq-quest-head">Rewards</div>{% for it in i.reward_items.split(", ") %}<div class="wq-tip-white">{{ it }}</div>{% endfor %}{% endif %}
+    {% if i.description %}<p class="wq-quest-desc">{{ i.description|replace("{name}", cname)|replace("{class}", cclass or "adventurer")|replace("{race}", crace or "adventurer") }}</p>{% endif %}
+    {% if i.reward_list %}<div class="wq-tip-gold wq-quest-head">Rewards</div><div class="wq-quest-rewards">{% for r in i.reward_list %}{{ reward_item(r) }}{% endfor %}</div>
+    {% elif i.reward_items %}<div class="wq-tip-gold wq-quest-head">Rewards</div>{% for it in i.reward_items.split(", ") %}<div class="wq-tip-white">{{ it }}</div>{% endfor %}{% endif %}
     {% if i.xp or i.money or i.reputation %}<div class="wq-tip-gold wq-quest-head">{{ "You will also receive" if i.reward_items else "You will receive" }}</div>
     {% if i.xp %}<div>{{ i.xp }} experience</div>{% endif %}{% if i.money_coins %}<div>{{ money.coins(i.money_coins) }}</div>{% elif i.money %}<div>{{ i.money }}</div>{% endif %}
     {% if i.reputation %}<div>Reputation: {{ i.reputation }}</div>{% endif %}{% endif %}

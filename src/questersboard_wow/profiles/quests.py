@@ -116,6 +116,67 @@ def _resolve(s: Session, cfg: Config, prof: CharacterProfile, ids: list[int]):
     return done, todo
 
 
+class _CacheOnly:
+    """The Blizzard client's reads, from the shared cache only: a page never waits on Blizzard. A miss raises
+    LookupError (the web service's quest job fills it in later)."""
+    from questersboard_wow.blizzard.client import Blizzard as _B
+    media_icon = _B.media_icon
+
+    def __init__(self, cfg: Config):
+        self.bz = cfg["blizzard"]
+
+    def get(self, s, region, path, namespace, cache_hours, locale="en_US", params=None):
+        if params:
+            raise LookupError(path)
+        hit = s.get(ApiCache, f"{region}|{namespace}|{path}|{locale}"[:300])
+        if hit is None or hit.expires_at <= now():
+            raise LookupError(path)
+        return hit.status, hit.body
+
+
+def _item_sources(cfg: Config, prof: CharacterProfile) -> list[tuple]:
+    """[(edition, region)] for reward item lookups, in the same order as the quest lookups."""
+    keys = [prof.edition, *((cfg.raw.get("adventure_import") or {}).get("lookup_fallbacks") or [])]
+    out = []
+    for k in dict.fromkeys(keys):
+        if k in cfg.editions:
+            ed = cfg.edition(k)
+            region = prof.region if prof.region in ed.regions else ed.default_region
+            if ed.namespace("static", region):
+                out.append((ed, region))
+    return out
+
+
+def reward_ids(info: dict) -> list[int]:
+    return [r[0] for r in info.get("reward_ids") or [] if isinstance(r, list) and r and isinstance(r[0], int)]
+
+
+def reward_cards(s: Session, cfg: Config, prof: CharacterProfile, iids) -> tuple[dict[int, dict], list[tuple]]:
+    """({item ID: {id, name, quality, tip, icon}} for reward items already in the cache, [(item ID, edition,
+    region)] still to look up). The character's own game first, then the fallbacks; nothing is guessed."""
+    from questersboard_wow.items import domain as item_links
+    hours = cfg["blizzard"].get("cache_hours_static", 168)
+    srcs = _item_sources(cfg, prof)
+    co = _CacheOnly(cfg)
+    found: dict[int, dict] = {}
+    todo: list[tuple] = []
+    for iid in dict.fromkeys(iids):
+        for ed, region in srcs:
+            sns = ed.namespace("static", region)
+            try:
+                st, _b = co.get(s, region, f"/data/wow/item/{iid}", sns, hours)
+            except LookupError:
+                todo.append((iid, ed, region))
+                break
+            if st != 200:
+                continue
+            got = item_links.by_id(s, co, ed, region, hours, iid)
+            if got:
+                found[iid] = got
+            break
+    return found, todo
+
+
 def cached(s: Session, cfg: Config, prof: CharacterProfile, ids: list[int]) -> dict[int, dict]:
     """{quest ID: {"zone", "title", "from", "info"}} for the quests already settled from the cache. A quest no game
     gave a zone for has zone ""; one still being looked up isn't in the result."""
@@ -123,7 +184,10 @@ def cached(s: Session, cfg: Config, prof: CharacterProfile, ids: list[int]) -> d
 
 
 def missing(s: Session, cfg: Config, prof: CharacterProfile) -> list[int]:
-    return list(_resolve(s, cfg, prof, [q[0] for q in quest_list(prof)])[1])
+    """Quests still to look up, then reward items of looked-up quests still to look up (as negative IDs)."""
+    done, todo = _resolve(s, cfg, prof, [q[0] for q in quest_list(prof)])
+    items = [i for d in done.values() for i in reward_ids(d.get("info") or {})]
+    return list(todo) + [-t[0] for t in reward_cards(s, cfg, prof, items)[1]]
 
 
 def ask_for_zones(s: Session, cfg: Config, prof: CharacterProfile) -> bool:
@@ -150,10 +214,22 @@ def fill_zones(s: Session, cfg: Config, bz, character_id: int) -> int:
         try:
             bz.get(s, src[0], f"/data/wow/quest/{qid}", src[1], hours)
         except Exception:                     # noqa: BLE001 - Blizzard busy or down: try the rest later
-            break
+            return left
         left -= 1
+        budget -= 1
     if left == 0:                             # a quest's own game answered without a zone: the next game is due
         left = len(_resolve(s, cfg, prof, [q[0] for q in quest_list(prof)])[1])
+    if left == 0:                             # then the reward items' popups (item and its icon)
+        from questersboard_wow.items import domain as item_links
+        done = _resolve(s, cfg, prof, [q[0] for q in quest_list(prof)])[0]
+        items = [i for d in done.values() for i in reward_ids(d.get("info") or {})]
+        need = reward_cards(s, cfg, prof, items)[1]
+        for iid, ed, region in need[:max(budget, 0)]:
+            try:
+                item_links.by_id(s, bz, ed, region, hours, iid)
+            except Exception:                 # noqa: BLE001
+                break
+        left = len(reward_cards(s, cfg, prof, items)[1]) if need[:max(budget, 0)] else len(need)
     return left
 
 
@@ -167,6 +243,12 @@ def rows(s: Session, cfg: Config, prof: CharacterProfile) -> list[dict]:
     the parsed quest lookup (description, levels, rewards; adventure_lookup.parse_quest), {} until looked up."""
     lst = quest_list(prof)
     info = cached(s, cfg, prof, [q[0] for q in lst])
+    cards = reward_cards(s, cfg, prof, [i for g in info.values() for i in reward_ids(g.get("info") or {})])[0]
+    for g in info.values():
+        i = g.get("info") or {}
+        if i.get("reward_ids"):
+            i["reward_list"] = [{"id": r[0], "name": (cards.get(r[0]) or {}).get("name") or r[1], "qty": r[2],
+                                 "card": cards.get(r[0])} for r in i["reward_ids"]]
     out = []
     for qid, name in lst:
         got = info.get(qid)
