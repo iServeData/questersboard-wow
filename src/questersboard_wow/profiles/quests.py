@@ -1,7 +1,8 @@
 """Completed quests and Compare: a character's completed quests from Blizzard, grouped by zone.
 
 Blizzard's /quests/completed page gives each quest's ID (and on some games its name). The zone comes from
-Blizzard's quest lookup (/data/wow/quest/{id}) in the character's own game, read through the shared Blizzard
+Blizzard's quest lookup (/data/wow/quest/{id}): the character's own game first, then each of
+[adventure_import] lookup_fallbacks for quests it has no zone for (tagged with that game's name), read through the shared Blizzard
 cache ([blizzard] cache_hours_static) and filled in a little at a time by the web service (the
 "web.quest_zones" job), never on page load. A quest whose zone isn't looked up yet, or that Blizzard has no
 zone for, is listed under its own heading and never guessed. Nothing here touches the game itself, and no
@@ -52,11 +53,13 @@ def quest_list(prof: CharacterProfile) -> list[list]:
     return ((prof.groups or {}).get("progress") or {}).get("quest_list") or []
 
 
-def source(cfg: Config, prof: CharacterProfile) -> tuple[str, str, str] | None:
-    """(region, static namespace, label) for zone lookups: the character's own game when Blizzard serves its
-    quests, else the first of [adventure_import] lookup_fallbacks that does (its name is shown on the page,
-    since quest IDs are shared but a zone may differ between games). None when no game has them."""
+def sources(cfg: Config, prof: CharacterProfile) -> list[tuple[str, str, str, bool]]:
+    """[(region, static namespace, label, own game?)] tried in order for each quest: the character's own game
+    first, then [adventure_import] lookup_fallbacks. A game whose api_status quests is "unsupported" is left
+    out. A zone found in another game is tagged with that game's name (quest numbers are shared, but a zone
+    can differ between games)."""
     keys = [prof.edition, *((cfg.raw.get("adventure_import") or {}).get("lookup_fallbacks") or [])]
+    out = []
     for k in dict.fromkeys(keys):
         if k not in cfg.editions:
             continue
@@ -66,48 +69,60 @@ def source(cfg: Config, prof: CharacterProfile) -> tuple[str, str, str] | None:
         region = prof.region if prof.region in ed.regions else ed.default_region
         sns = ed.namespace("static", region)
         if sns:
-            return region, sns, ed.name
-    return None
-
-
-def _source(cfg: Config, prof: CharacterProfile) -> tuple[str, str] | None:
-    got = source(cfg, prof)
-    return got[:2] if got else None
+            out.append((region, sns, ed.name, k == prof.edition))
+    return out
 
 
 def _key(region: str, sns: str, qid: int) -> str:
     return f"{region}|{sns}|/data/wow/quest/{qid}|en_US"     # the same key the Blizzard client caches under
 
 
-def cached(s: Session, cfg: Config, prof: CharacterProfile, ids: list[int]) -> dict[int, dict]:
-    """{quest ID: {"zone", "title"}} for the quests the cache already holds (fresh rows only). A quest
-    Blizzard answered without a zone has zone ""; one it doesn't know isn't in the result."""
-    src = _source(cfg, prof)
-    if src is None or not ids:
-        return {}
-    keys = {_key(*src, q): q for q in ids}
-    out: dict[int, dict] = {}
-    t = now()
+def _answers(s: Session, keys: list[str]) -> dict[str, dict | None]:
+    """{cache key: parsed quest, or None when Blizzard didn't know it} for fresh cache rows."""
     from questersboard_wow.adventure_lookup.domain import parse_quest
-    klist = list(keys)
-    for i in range(0, len(klist), 500):
-        for row in s.scalars(select(ApiCache).where(ApiCache.key.in_(klist[i:i + 500]),
-                                                    ApiCache.expires_at > t)):
-            qid = keys[row.key]
-            if row.status == 200 and isinstance(row.body, dict):
-                p = parse_quest(row.body)
-                out[qid] = {"zone": p.get("zone", ""), "title": p.get("title", "")}
-            else:
-                out[qid] = {"zone": "", "title": ""}
+    out: dict[str, dict | None] = {}
+    t = now()
+    for i in range(0, len(keys), 500):
+        for row in s.scalars(select(ApiCache).where(ApiCache.key.in_(keys[i:i + 500]), ApiCache.expires_at > t)):
+            out[row.key] = parse_quest(row.body) if row.status == 200 and isinstance(row.body, dict) else None
     return out
 
 
+def _resolve(s: Session, cfg: Config, prof: CharacterProfile, ids: list[int]):
+    """({quest ID: {"zone", "title", "from"}} for settled quests, {quest ID: next source to ask}).
+    A quest is settled once a game in order gives its zone, or every game has answered without one. "from"
+    is the other game's name when the zone came from there ("" for the character's own game)."""
+    srcs = sources(cfg, prof)
+    if not srcs or not ids:
+        return {}, {}
+    ans = _answers(s, [_key(r, n, q) for q in ids for r, n, _l, _o in srcs])
+    done: dict[int, dict] = {}
+    todo: dict[int, tuple] = {}
+    for q in ids:
+        title = ""
+        for src in srcs:
+            k = _key(src[0], src[1], q)
+            if k not in ans:
+                todo[q] = src
+                break
+            got = ans[k] or {}
+            title = title or got.get("title", "")
+            if got.get("zone"):
+                done[q] = {"zone": got["zone"], "title": title, "from": "" if src[3] else src[2]}
+                break
+        else:
+            done[q] = {"zone": "", "title": title, "from": ""}
+    return done, todo
+
+
+def cached(s: Session, cfg: Config, prof: CharacterProfile, ids: list[int]) -> dict[int, dict]:
+    """{quest ID: {"zone", "title", "from"}} for the quests already settled from the cache. A quest no game
+    gave a zone for has zone ""; one still being looked up isn't in the result."""
+    return _resolve(s, cfg, prof, ids)[0]
+
+
 def missing(s: Session, cfg: Config, prof: CharacterProfile) -> list[int]:
-    if _source(cfg, prof) is None:
-        return []
-    ids = [q[0] for q in quest_list(prof)]
-    have = cached(s, cfg, prof, ids)
-    return [q for q in ids if q not in have]
+    return list(_resolve(s, cfg, prof, [q[0] for q in quest_list(prof)])[1])
 
 
 def ask_for_zones(s: Session, cfg: Config, prof: CharacterProfile) -> bool:
@@ -126,20 +141,19 @@ def fill_zones(s: Session, cfg: Config, bz, character_id: int) -> int:
     prof = s.get(CharacterProfile, character_id)
     if prof is None or not cfg["blizzard"].get("enabled"):
         return 0
-    src = _source(cfg, prof)
-    if src is None:
-        return 0
-    todo = missing(s, cfg, prof)
+    todo = _resolve(s, cfg, prof, [q[0] for q in quest_list(prof)])[1]
     budget = int(cfg["blizzard"].get("quest_zone_lookups", 50))
     hours = cfg["blizzard"].get("cache_hours_static", 168)
-    done = 0
-    for qid in todo[:budget]:
+    left = len(todo)
+    for qid, src in list(todo.items())[:budget]:
         try:
             bz.get(s, src[0], f"/data/wow/quest/{qid}", src[1], hours)
         except Exception:                     # noqa: BLE001 - Blizzard busy or down: try the rest later
             break
-        done += 1
-    return len(todo) - done
+        left -= 1
+    if left == 0:                             # a quest's own game answered without a zone: the next game is due
+        left = len(_resolve(s, cfg, prof, [q[0] for q in quest_list(prof)])[1])
+    return left
 
 
 def next_run(cfg: Config):
@@ -156,7 +170,7 @@ def rows(s: Session, cfg: Config, prof: CharacterProfile) -> list[dict]:
         got = info.get(qid)
         zone = (got["zone"] or NO_ZONE) if got is not None else NOT_YET
         title = name or (got or {}).get("title") or f"Quest {qid}"
-        out.append({"id": qid, "name": title, "zone": zone})
+        out.append({"id": qid, "name": title, "zone": zone, "from": (got or {}).get("from", "")})
     return out
 
 

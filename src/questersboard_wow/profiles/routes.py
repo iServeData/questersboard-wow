@@ -211,13 +211,14 @@ def router(cfg: Config) -> APIRouter:
                 other = {"id": oc.id, "name": oc.name}
             choices = qmod.compare_choices(s, a.member_id, ch, prof, profiles.visible_groups, vguilds)
             unknown = sum(1 for x in mine if x["zone"] == qmod.NOT_YET)
-            src = qmod.source(w.cfg, prof)
+            srcs = qmod.sources(w.cfg, prof)
             ctx = {"title": f"{ch.name}: completed quests", "cid": ch.id, "cname": ch.name,
                    "ed_name": w.cfg.edition(prof.edition).name, "total": len(mine), "query": q,
                    "groups": qmod.grouped(mine, q), "other": other, "lists": lists, "choices": choices,
                    "unknown": unknown, "waiting": waiting, "not_yet": qmod.NOT_YET,
-                   "owner_view": ch.member_id == a.member_id, "no_zones": src is None,
-                   "zone_from": src[2] if src and src[2] != w.cfg.edition(prof.edition).name else ""}
+                   "owner_view": ch.member_id == a.member_id, "no_zones": not srcs,
+                   "own_zones": any(x[3] for x in srcs),
+                   "zone_from": " then ".join(x[2] for x in srcs if not x[3])}
         return render(request, "packs/wow/quests.html", ctx)
 
     @r.get(mp + "/characters/{character_id}/portrait/{key}")

@@ -4,7 +4,7 @@
 {% macro zone_list(groups, open_first=false) -%}
 {% for zone, items in groups %}<details class="wq-quest-zone"{% if open_first and loop.first %} open{% endif %}>
   <summary><strong>{{ zone }}</strong> <span class="note">· {{ items|length }}</span></summary>
-  <ul class="wq-detail-list wq-quest-list">{% for it in items %}<li>{{ it.name }} <span class="note">#{{ it.id }}</span></li>{% endfor %}</ul>
+  <ul class="wq-detail-list wq-quest-list">{% for it in items %}<li>{{ it.name }} <span class="note">#{{ it.id }}</span>{% if it.from %} <span class="wq-quest-from">zone from {{ it.from }}</span>{% endif %}</li>{% endfor %}</ul>
 </details>{% else %}<p class="note">None.</p>{% endfor %}
 {%- endmacro %}
 {% block content %}
@@ -18,7 +18,8 @@
 </form>
 {% if not choices %}<p class="note">To compare, another character in {{ ed_name }} needs its Progress shared with you.</p>{% endif %}
 {% if no_zones %}<p class="note">Blizzard doesn't serve quest details for {{ ed_name }} here, so zones and quest names can't be shown; quests are listed by number.</p>
-{% elif zone_from %}<p class="note">Zones and names come from Blizzard's {{ zone_from }} quest data (quest numbers are shared between the games; a zone can differ).</p>{% endif %}
+{% elif zone_from and own_zones %}<p class="note">Zones come from Blizzard's {{ ed_name }} quest data first; where it has none, from {{ zone_from }}, marked on the quest (quest numbers are shared between the games; a zone can differ).</p>
+{% elif zone_from %}<p class="note">Blizzard doesn't serve quest details for {{ ed_name }} here, so zones come from {{ zone_from }}, marked on each quest (quest numbers are shared between the games; a zone can differ).</p>{% endif %}
 {% if unknown and not no_zones %}<p class="note" role="status">{{ unknown }} quest{{ "" if unknown == 1 else "s" }} under "{{ not_yet }}"{% if waiting %}: QuestersBoard is asking Blizzard for their zones a few at a time. Reload in a minute or two{% endif %}.</p>{% endif %}
 <p class="note">Prerequisites and quest chains aren't known: Blizzard doesn't provide them.</p>
 </div>

@@ -124,3 +124,4 @@
 .wq-quest-compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
 @media (max-width:900px){.wq-quest-compare{grid-template-columns:1fr}}
 .wq-quest-col h2{font-size:1.1rem}
+.wq-quest-from{display:inline-block;margin-left:.35rem;padding:0 .4rem;border:1px solid rgba(214,170,90,.55);border-radius:3px;font-size:.78rem;color:#e0c48a}
