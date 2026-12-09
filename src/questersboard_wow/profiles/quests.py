@@ -209,3 +209,71 @@ def compare_choices(s: Session, viewer_id: int, ch: Character, prof: CharacterPr
         if "progress" in visible_groups(p, c, viewer_id, vguilds) and quest_list(p):
             out.append((c.id, f"{c.name} (yours)" if c.member_id == viewer_id else c.name))
     return alpha(out, lambda x: x[1])[:200]
+
+
+# --------------------------------------------------------------------------- Quest check
+# "Have I done this quest?" for the viewer's own characters, and for an event's signed-up characters whose
+# Progress the viewer may see. Read from the same completed lists, so it lags Blizzard by up to the refresh
+# interval ([blizzard] auto_refresh_hours) plus Blizzard's own delay. Nothing new is stored.
+
+MAX_MATCHES = 12
+
+
+def _number(query: str) -> int | None:
+    import re
+    m = re.fullmatch(r"\s*(?:quest\s*)?#?\[?\s*(\d{1,7})\s*\]?\s*", query, re.IGNORECASE)
+    return int(m.group(1)) if m and int(m.group(1)) > 0 else None
+
+
+def check(s: Session, cfg: Config, viewer_id: int, query: str, people: list[tuple]) -> dict:
+    """people: [(Character, CharacterProfile or None, label, visible?)] in the order to show.
+    Returns {"query", "quest": {"id", "name"} or None, "matches": [{"id", "name"}] (several names match),
+    "reason": "" | "empty" | "not_found" | "too_many", "rows": [{"label", "name", "edition", "status"}]}.
+    status: "done", "not_done", "no_list" (no completed list from Blizzard yet) or "hidden" (Progress not
+    shared with the viewer)."""
+    q = (query or "").strip()[:60]
+    out = {"query": q, "quest": None, "matches": [], "reason": "", "rows": []}
+    if not q:
+        out["reason"] = "empty"
+        return out
+    names: dict[int, str] = {}
+    lists: dict[int, set] = {}
+    for ch, prof, _label, vis in people:
+        if prof is None or not vis:
+            continue
+        lst = quest_list(prof)
+        lists[ch.id] = {x[0] for x in lst}
+        for qid, name in lst:
+            if name and qid not in names:
+                names[qid] = name
+        for qid, got in cached(s, cfg, prof, [x[0] for x in lst if not x[1]]).items():
+            if got.get("title") and qid not in names:
+                names[qid] = got["title"]
+    num = _number(q)
+    if num is None:
+        needle = q.lower()
+        hits = alpha([{"id": i, "name": n} for i, n in names.items() if needle in n.lower()], lambda x: x["name"])
+        exact = [h for h in hits if h["name"].lower() == needle]
+        if len({h["name"].lower() for h in exact}) == 1 and len(exact) == 1:
+            hits = exact
+        if not hits:
+            out["reason"] = "not_found"
+            return out
+        if len(hits) > 1:
+            out["matches"] = hits[:MAX_MATCHES]
+            out["reason"] = "too_many" if len(hits) > MAX_MATCHES else ""
+            if len(hits) > MAX_MATCHES:
+                out["matches"] = []
+            return out
+        num = hits[0]["id"]
+    out["quest"] = {"id": num, "name": names.get(num) or f"Quest {num}"}
+    for ch, prof, label, vis in people:
+        if not vis:
+            st = "hidden"
+        elif prof is None or not quest_list(prof):
+            st = "no_list"
+        else:
+            st = "done" if num in lists.get(ch.id, set()) else "not_done"
+        ed = cfg.edition(prof.edition).name if prof is not None and prof.edition in cfg.editions else ""
+        out["rows"].append({"label": label, "name": ch.name, "edition": ed, "status": st})
+    return out

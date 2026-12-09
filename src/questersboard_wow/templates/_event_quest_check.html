@@ -1,0 +1,10 @@
+{#- WoW package, event page: a quick quest check for the people signed up (quest_check.html). -#}
+{% if actor and ev.state not in ("completed", "cancelled") %}<aside class="panel wq-card wq-qc-event">
+  <h2 class="sub">Party quest check</h2>
+  <form method="get" action="{{ mp }}/quests/check" class="wq-quest-tools">
+    <input type="hidden" name="event" value="{{ ev.public_id }}">
+    <label><span class="wq-lab">Quest number or name</span><input type="search" name="q" maxlength="60" required></label>
+    <button class="btn" type="submit">Who has done it?</button>
+  </form>
+  <p class="note">Shows Done or Not done for you and everyone signed up who shares Progress with you.</p>
+</aside>{% endif %}

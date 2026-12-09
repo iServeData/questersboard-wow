@@ -125,3 +125,10 @@
 @media (max-width:900px){.wq-quest-compare{grid-template-columns:1fr}}
 .wq-quest-col h2{font-size:1.1rem}
 .wq-quest-from{display:inline-block;margin-left:.35rem;padding:0 .4rem;border:1px solid rgba(214,170,90,.55);border-radius:3px;font-size:.78rem;color:#e0c48a}
+/* Quest check (quest_check.html, _event_quest_check.html) */
+.wq-qc-list li{display:flex;justify-content:space-between;gap:.75rem;align-items:center;border-top:1px solid rgba(255,255,255,.08);padding:.3rem 0}
+.wq-qc{display:inline-block;padding:0 .5rem;border-radius:3px;font-size:.85rem;border:1px solid rgba(255,255,255,.25);white-space:nowrap}
+.wq-qc-done{border-color:rgba(120,200,120,.7);color:#a6e3a1}
+.wq-qc-not_done{border-color:rgba(214,170,90,.6);color:#e0c48a}
+.wq-qc-no_list,.wq-qc-hidden{color:#b8b8b8}
+.wq-qc-event{margin-top:1rem}

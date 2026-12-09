@@ -12,7 +12,7 @@ from pathlib import Path
 
 from questersboard.packs import Game, NavItem, Pack, Periodic
 
-__version__ = "1.0.0.dev2"
+__version__ = "1.0.0.dev3"
 
 HERE = Path(__file__).resolve().parent
 
@@ -71,7 +71,8 @@ class WowPack(Pack):
 
     def slots(self):
         from .legal_dates import SLOT_TEMPLATES
-        return {"account_menu": "_account_battlenet.html", "chronicle_edit": "_chronicle_alog.html", **SLOT_TEMPLATES}
+        return {"account_menu": "_account_battlenet.html", "chronicle_edit": "_chronicle_alog.html",
+                "event_page": "_event_quest_check.html", **SLOT_TEMPLATES}
 
     def legal_sections(self, page, cfg):
         if page == "help":
@@ -105,6 +106,8 @@ class WowPack(Pack):
         ap = cfg["addon_page"]
         if ap["enabled"]:
             items.append(NavItem("chronicle", ap["name"] + " add-on", "/addon"))
+        if cfg["blizzard"]["enabled"]:
+            items.append(NavItem("quests", "Quest check", "/quests/check", signed_in=True))
         if cfg["adventure_import"]["enabled"]:
             items.append(NavItem("chronicle", "Import an Adventure Chronicler log", "/chronicle/import",
                                  signed_in=True))

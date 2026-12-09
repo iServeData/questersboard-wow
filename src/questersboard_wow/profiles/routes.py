@@ -178,6 +178,45 @@ def router(cfg: Config) -> APIRouter:
                                                       "refreshed": owner and request.query_params.get("refreshed") == "1",
                                                       **_details_ctx(w)})
 
+    @r.get(mp + "/quests/check")
+    def quest_check(request: Request, q: str = "", event: str = ""):
+        """Have I done this quest? By number or name, for your characters, and with ?event= for that event's
+        signed-up characters whose Progress you may see (the rest show Not shared)."""
+        import uuid
+        from sqlalchemy import select
+        from questersboard.domain import signups
+        from questersboard.models import Event
+        from . import quests as qmod
+        sess, a = session_or_login(request)
+        w = W(request)
+        with w.db.tx() as s:
+            ev = None
+            if event:
+                try:
+                    ev = s.scalar(select(Event).where(Event.public_id == uuid.UUID(event)))
+                except ValueError:
+                    ev = None
+                if ev is None or ev.kind in ("solo", "played") or (ev.state == "draft" and ev.creator_id != a.member_id):
+                    raise NotFound("Event not found.")
+            vguilds = profiles.viewer_guilds(s, a.member_id)
+            people, mine_ids = [], set()
+            for ch in roster.list_characters(s, a.member_id):
+                people.append((ch, s.get(profiles.CharacterProfile, ch.id), "yours", True))
+                mine_ids.add(ch.id)
+            if ev is not None:
+                for su in signups.roster(s, ev.id):
+                    ch = su.character
+                    if ch is None or ch.id in mine_ids or ch.archived_at is not None:
+                        continue
+                    prof = s.get(profiles.CharacterProfile, ch.id)
+                    vis = prof is not None and "progress" in profiles.visible_groups(prof, ch, a.member_id, vguilds)
+                    people.append((ch, prof if vis else None, "party", vis))
+            res = qmod.check(s, w.cfg, a.member_id, q, people)
+            ctx = {"title": "Quest check", "res": res,
+                   "ev": {"public_id": str(ev.public_id), "title": ev.title} if ev is not None else None,
+                   "hours": w.cfg["blizzard"].get("auto_refresh_hours", 4)}
+        return render(request, "packs/wow/quest_check.html", ctx)
+
     @r.get(mp + "/characters/{character_id}/quests")
     def character_quests(request: Request, character_id: int, q: str = "", compare: int = 0):
         """Completed quests by zone, and Compare with another character, as this viewer may see them.
