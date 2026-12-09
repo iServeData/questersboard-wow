@@ -16,7 +16,7 @@
 </form>
 <p class="note">From Blizzard's completed-quest lists, refreshed about every {{ hours }} hours, so a quest finished since then can still show Not done. In game, Adventure Chronicler's <code>/ac quest</code> answers straight away.</p>
 </div>
-{% if res.reason == "not_found" %}<div class="panel wq-card" role="status"><p>No quest by that name in the completed lists here. Try its number, or part of its name.</p></div>
+{% if res.reason == "not_found" %}<div class="panel wq-card" role="status"><p>No quest by that name in the completed lists here. Names are only known for quests someone here has finished, so a quest still in your log won't show by name: try its number, or in game open Quests in Adventure Chronicler's Recorder (or type <code>/ac quests</code>).</p></div>
 {% elif res.reason == "too_many" %}<div class="panel wq-card" role="status"><p>Lots of quests match "{{ res.query }}". Type more of the name, or its number.</p></div>
 {% elif res.matches %}<div class="panel wq-card"><h2>Which quest?</h2>
 <ul class="wq-detail-list">{% for m in res.matches %}<li><a href="{{ mp }}/quests/check?q={{ m.id }}{% if ev %}&amp;event={{ ev.public_id }}{% endif %}">{{ m.name }}</a> <span class="note">#{{ m.id }}</span></li>{% endfor %}</ul></div>
