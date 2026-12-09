@@ -157,6 +157,9 @@ def parse_quest(body: dict) -> dict:
     m = _money(mon.get("value") if isinstance(mon, dict) else mon)
     if m:
         q["money"] = m
+        cp = mon.get("value") if isinstance(mon, dict) else mon
+        g, rem = divmod(cp, 10000)
+        q["money_coins"] = {"gold": str(g), "silver": str(rem // 100), "copper": str(rem % 100)}
     reps = []
     for r_ in rw.get("reputations") or []:
         if isinstance(r_, dict) and isinstance(r_.get("reward"), dict) and _label(r_["reward"]):

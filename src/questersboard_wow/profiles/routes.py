@@ -218,13 +218,14 @@ def router(cfg: Config) -> APIRouter:
         return render(request, "packs/wow/quest_check.html", ctx)
 
     @r.get(mp + "/characters/{character_id}/quests")
-    def character_quests(request: Request, character_id: int, q: str = "", compare: int = 0):
+    def character_quests(request: Request, character_id: int, q: str = "", compare: int = 0, show: str = "all"):
         """Completed quests by zone, and Compare with another character, as this viewer may see them.
         Both need the Progress group visible to the viewer (the owner always sees it)."""
         from . import quests as qmod
         sess, a = session_or_login(request)
         w = W(request)
         q = q.strip()[:60]
+        show = show if show in qmod.SHOW else "all"
         with w.db.tx() as s:
             ch, prof, vis = profiles.view_character(s, w.cfg, a, character_id)
             if "progress" not in vis:
@@ -244,16 +245,17 @@ def router(cfg: Config) -> APIRouter:
                 theirs = qmod.rows(s, w.cfg, op)
                 waiting = qmod.ask_for_zones(s, w.cfg, op) or waiting
                 c3 = qmod.compare(mine, theirs)
-                lists = [("both", "Done by both", qmod.grouped(c3["both"], q), len(c3["both"])),
-                         ("only_a", f"Only {ch.name}", qmod.grouped(c3["only_a"], q), len(c3["only_a"])),
-                         ("only_b", f"Only {oc.name}", qmod.grouped(c3["only_b"], q), len(c3["only_b"]))]
+                lists = [("both", "Done by both", qmod.grouped(c3["both"], q, show), len(c3["both"])),
+                         ("only_a", f"Only {ch.name}", qmod.grouped(c3["only_a"], q, show), len(c3["only_a"])),
+                         ("only_b", f"Only {oc.name}", qmod.grouped(c3["only_b"], q, show), len(c3["only_b"]))]
                 other = {"id": oc.id, "name": oc.name}
             choices = qmod.compare_choices(s, a.member_id, ch, prof, profiles.visible_groups, vguilds)
             unknown = sum(1 for x in mine if x["zone"] == qmod.NOT_YET)
             srcs = qmod.sources(w.cfg, prof)
             ctx = {"title": f"{ch.name}: completed quests", "cid": ch.id, "cname": ch.name,
                    "ed_name": w.cfg.edition(prof.edition).name, "total": len(mine), "query": q,
-                   "groups": qmod.grouped(mine, q), "other": other, "lists": lists, "choices": choices,
+                   "groups": qmod.grouped(mine, q, show), "show": show, "shows": qmod.SHOW,
+                   "summary": qmod.summary(mine), "other": other, "lists": lists, "choices": choices,
                    "unknown": unknown, "waiting": waiting, "not_yet": qmod.NOT_YET,
                    "owner_view": ch.member_id == a.member_id, "no_zones": not srcs,
                    "own_zones": any(x[3] for x in srcs),

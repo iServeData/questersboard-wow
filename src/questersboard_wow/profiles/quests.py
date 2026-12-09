@@ -99,7 +99,7 @@ def _resolve(s: Session, cfg: Config, prof: CharacterProfile, ids: list[int]):
     done: dict[int, dict] = {}
     todo: dict[int, tuple] = {}
     for q in ids:
-        title = ""
+        title, first = "", {}
         for src in srcs:
             k = _key(src[0], src[1], q)
             if k not in ans:
@@ -107,16 +107,17 @@ def _resolve(s: Session, cfg: Config, prof: CharacterProfile, ids: list[int]):
                 break
             got = ans[k] or {}
             title = title or got.get("title", "")
+            first = first or got
             if got.get("zone"):
-                done[q] = {"zone": got["zone"], "title": title, "from": "" if src[3] else src[2]}
+                done[q] = {"zone": got["zone"], "title": title, "from": "" if src[3] else src[2], "info": got}
                 break
         else:
-            done[q] = {"zone": "", "title": title, "from": ""}
+            done[q] = {"zone": "", "title": title, "from": "", "info": first}
     return done, todo
 
 
 def cached(s: Session, cfg: Config, prof: CharacterProfile, ids: list[int]) -> dict[int, dict]:
-    """{quest ID: {"zone", "title", "from"}} for the quests already settled from the cache. A quest no game
+    """{quest ID: {"zone", "title", "from", "info"}} for the quests already settled from the cache. A quest no game
     gave a zone for has zone ""; one still being looked up isn't in the result."""
     return _resolve(s, cfg, prof, ids)[0]
 
@@ -161,8 +162,9 @@ def next_run(cfg: Config):
 
 
 def rows(s: Session, cfg: Config, prof: CharacterProfile) -> list[dict]:
-    """[{"id", "name", "zone"}] for every completed quest: the name from Blizzard's list, else from the
-    quest lookup, else "Quest <ID>"; the zone from the lookup, else NOT_YET or NO_ZONE."""
+    """[{"id", "name", "zone", "from", "info"}] for every completed quest: the name from Blizzard's list, else
+    from the quest lookup, else "Quest <ID>"; the zone from the lookup, else NOT_YET or NO_ZONE. "info" is
+    the parsed quest lookup (description, levels, rewards; adventure_lookup.parse_quest), {} until looked up."""
     lst = quest_list(prof)
     info = cached(s, cfg, prof, [q[0] for q in lst])
     out = []
@@ -170,13 +172,40 @@ def rows(s: Session, cfg: Config, prof: CharacterProfile) -> list[dict]:
         got = info.get(qid)
         zone = (got["zone"] or NO_ZONE) if got is not None else NOT_YET
         title = name or (got or {}).get("title") or f"Quest {qid}"
-        out.append({"id": qid, "name": title, "zone": zone, "from": (got or {}).get("from", "")})
+        out.append({"id": qid, "name": title, "zone": zone, "from": (got or {}).get("from", ""),
+                    "info": (got or {}).get("info") or {}})
     return out
 
 
-def grouped(items: list[dict], query: str = "") -> list[tuple[str, list[dict]]]:
-    """[(zone, quests A to Z)] with zones A to Z, the two unknown headings last. query filters on the quest
-    or zone name (case-insensitive)."""
+SHOW = {"all": "All quests", "repeat": "Done more than once", "rewards": "With rewards from Blizzard"}
+
+
+def _entries(items: list[dict]) -> list[dict]:
+    """Quests with the same name in one zone become one entry: {"name", "ids", "n", "info", "from",
+    "level"}, A to Z. "info" is the first looked-up quest's; "level" is Blizzard's required level, if any."""
+    by: dict[str, list[dict]] = {}
+    for it in items:
+        by.setdefault(it["name"], []).append(it)
+    out = []
+    for name, its in by.items():
+        its = sorted(its, key=lambda x: x["id"])
+        info = next((x.get("info") for x in its if x.get("info")), None) or {}
+        out.append({"name": name, "ids": [x["id"] for x in its], "n": len(its), "info": info,
+                    "from": next((x.get("from") for x in its if x.get("from")), ""),
+                    "level": info.get("min_level") or 0})
+    return alpha(out, lambda e: e["name"])
+
+
+def _has_rewards(e: dict) -> bool:
+    i = e["info"]
+    return any(i.get(k) for k in ("xp", "money", "reputation", "reward_items"))
+
+
+def grouped(items: list[dict], query: str = "", show: str = "all") -> list[dict]:
+    """[{"zone", "entries", "count", "levels"}] with zones A to Z and the two unknown headings last.
+    Repeats of a quest name in a zone are one entry (see _entries); "count" is the quests, "levels" is
+    (lowest, highest) required level from Blizzard, or None. query filters on the quest or zone name
+    (case-insensitive); show is a SHOW key."""
     q = query.strip().lower()
     by: dict[str, list[dict]] = {}
     for it in items:
@@ -185,7 +214,30 @@ def grouped(items: list[dict], query: str = "") -> list[tuple[str, list[dict]]]:
         by.setdefault(it["zone"], []).append(it)
     zones = alpha([z for z in by if z not in (NOT_YET, NO_ZONE)], lambda z: z)
     zones += [z for z in (NO_ZONE, NOT_YET) if z in by]
-    return [(z, alpha(by[z], lambda it: it["name"])) for z in zones]
+    out = []
+    for z in zones:
+        ents = _entries(by[z])
+        if show == "repeat":
+            ents = [e for e in ents if e["n"] > 1]
+        elif show == "rewards":
+            ents = [e for e in ents if _has_rewards(e)]
+        if not ents:
+            continue
+        lv = [e["level"] for e in ents if e["level"]]
+        out.append({"zone": z, "entries": ents, "count": sum(e["n"] for e in ents),
+                    "levels": (min(lv), max(lv)) if lv else None})
+    return out
+
+
+def summary(items: list[dict]) -> dict:
+    """{"zones", "repeat_names", "repeat_quests", "looked_up"} for the chips above the list."""
+    zones = {it["zone"] for it in items if it["zone"] not in (NOT_YET, NO_ZONE)}
+    names: dict[tuple, int] = {}
+    for it in items:
+        names[(it["zone"], it["name"])] = names.get((it["zone"], it["name"]), 0) + 1
+    rep_ = [n for n in names.values() if n > 1]
+    return {"zones": len(zones), "repeat_names": len(rep_), "repeat_quests": sum(rep_),
+            "looked_up": sum(1 for it in items if it["zone"] != NOT_YET)}
 
 
 def compare(a: list[dict], b: list[dict]) -> dict[str, list[dict]]:

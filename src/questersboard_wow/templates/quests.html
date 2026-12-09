@@ -1,10 +1,28 @@
 {% extends "base.html" %}
 {#- WoW package: Completed quests by zone, and Compare with another character (profiles/quests.py). Every list
     comes from Blizzard's completed quests and quest lookup; nothing is guessed. -#}
+{% import "_money.html" as money %}
+{#- One quest row with its popup (the shared gear-tooltip behaviour: hover or keyboard focus, tap on phones).
+    e: a grouped entry (profiles/quests.py _entries). -#}
+{% macro quest_row(e) %}{% set i = e.info %}
+<li class="wq-item wq-quest-row" data-tip>
+  <button type="button" class="wq-item-btn" aria-expanded="false">{% if e.level %}<span class="wq-quest-lvl" title="Requires level {{ e.level }}">{{ e.level }}</span>{% endif %}<span class="wq-quest-name">{{ e.name }}</span>{% if e.n > 1 %} <span class="wq-quest-times" title="Done {{ e.n }} times">×{{ e.n }}</span>{% endif %}{% if e.from %} <span class="wq-quest-from">zone from {{ e.from }}</span>{% endif %}</button>
+  <div class="wq-tip wq-quest-tip" role="tooltip">
+    <div class="wq-tip-name wq-tip-gold">{{ e.name }}</div>
+    {% if i.min_level or i.zone or i.faction %}<div class="note">{% if i.min_level %}Requires level {{ i.min_level }}{% if i.max_level %} to {{ i.max_level }}{% endif %}{% endif %}{% if i.zone %}{{ " · " if i.min_level }}{{ i.zone }}{% endif %}{% if i.faction %}{{ " · " if i.min_level or i.zone }}{{ i.faction }}{% endif %}</div>{% endif %}
+    {% if i.description %}<p class="wq-quest-desc">{{ i.description|replace("{name}", cname) }}</p>{% endif %}
+    {% if i.reward_items %}<div class="wq-tip-gold wq-quest-head">Rewards</div>{% for it in i.reward_items.split(", ") %}<div class="wq-tip-white">{{ it }}</div>{% endfor %}{% endif %}
+    {% if i.xp or i.money or i.reputation %}<div class="wq-tip-gold wq-quest-head">{{ "You will also receive" if i.reward_items else "You will receive" }}</div>
+    {% if i.xp %}<div>{{ i.xp }} experience</div>{% endif %}{% if i.money_coins %}<div>{{ money.coins(i.money_coins) }}</div>{% elif i.money %}<div>{{ i.money }}</div>{% endif %}
+    {% if i.reputation %}<div>Reputation: {{ i.reputation }}</div>{% endif %}{% endif %}
+    {% if not i %}<p class="note">Blizzard's details for this quest aren't looked up yet.</p>{% endif %}
+    <div class="note wq-quest-foot">{% if e.n > 1 %}Done {{ e.n }} times: {% endif %}{% for q in e.ids %}#{{ q }}{{ ", " if not loop.last }}{% endfor %}{% if i %} · from Blizzard's {{ e.from or ed_name }} quest data{% endif %}</div>
+  </div>
+</li>{% endmacro %}
 {% macro zone_list(groups, open_first=false) -%}
-{% for zone, items in groups %}<details class="wq-quest-zone"{% if open_first and loop.first %} open{% endif %}>
-  <summary><strong>{{ zone }}</strong> <span class="note">· {{ items|length }}</span></summary>
-  <ul class="wq-detail-list wq-quest-list">{% for it in items %}<li>{{ it.name }} <span class="note">#{{ it.id }}</span>{% if it.from %} <span class="wq-quest-from">zone from {{ it.from }}</span>{% endif %}</li>{% endfor %}</ul>
+{% for g in groups %}<details class="wq-quest-zone"{% if open_first and loop.first %} open{% endif %}>
+  <summary><strong>{{ g.zone }}</strong> <span class="note">· {{ g.count }}{% if g.levels %} · levels {{ g.levels[0] }}{% if g.levels[1] != g.levels[0] %} to {{ g.levels[1] }}{% endif %}{% endif %}</span></summary>
+  <ul class="wq-quest-list">{% for e in g.entries %}{{ quest_row(e) }}{% endfor %}</ul>
 </details>{% else %}<p class="note">None.</p>{% endfor %}
 {%- endmacro %}
 {% block content %}
@@ -13,9 +31,12 @@
 <div class="panel wq-card">
 <form method="get" action="{{ mp }}/characters/{{ cid }}/quests" class="wq-quest-tools">
   <label><span class="wq-lab">Search quests or zones</span><input type="search" name="q" value="{{ query }}" maxlength="60"></label>
+  <label><span class="wq-lab">Show</span><select name="show">{% for k, label in shows.items()|alpha(1) %}<option value="{{ k }}"{% if show == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
   {% if choices %}<label><span class="wq-lab">Compare with</span><select name="compare"><option value="0">No one</option>{% for id, label in choices|alpha(1) %}<option value="{{ id }}"{% if other and other.id == id %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endif %}
   <button class="btn" type="submit">Show</button>
 </form>
+<p class="wq-quest-chips"><span class="wq-quest-chip">Zones <b>{{ summary.zones }}</b></span><span class="wq-quest-chip">Looked up <b>{{ summary.looked_up }}</b> of {{ total }}</span>{% if summary.repeat_names %}<span class="wq-quest-chip">Done more than once <b>{{ summary.repeat_names }}</b>, shown once each</span>{% endif %}</p>
+<p class="note">Hover or tap a quest for Blizzard's details and rewards. A quest done more than once under the same name shows once, with how many times.</p>
 {% if not choices %}<p class="note">To compare, another character in {{ ed_name }} needs its Progress shared with you.</p>{% endif %}
 {% if no_zones %}<p class="note">Blizzard doesn't serve quest details for {{ ed_name }} here, so zones and quest names can't be shown; quests are listed by number.</p>
 {% elif zone_from and own_zones %}<p class="note">Zones come from Blizzard's {{ ed_name }} quest data first; where it has none, from {{ zone_from }}, marked on the quest (quest numbers are shared between the games; a zone can differ).</p>
