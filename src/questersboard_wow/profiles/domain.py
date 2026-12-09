@@ -286,6 +286,10 @@ def _progress(pages: dict[str, dict | None]) -> dict:
     q = pages.get("/quests/completed")
     if q is not None:
         out["quests_completed"] = len(q.get("quests") or [])
+        from .quests import completed_list
+        lst = completed_list(q)
+        if lst:
+            out["quest_list"] = lst          # [[quest ID, name or ""], ...] for Completed quests and Compare
     ach = pages.get("/achievements")
     if ach is not None:
         out["achievements"] = len(ach.get("achievements") or [])

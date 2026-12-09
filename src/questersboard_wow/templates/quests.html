@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{#- WoW package: Completed quests by zone, and Compare with another character (profiles/quests.py). Every list
+    comes from Blizzard's completed quests and quest lookup; nothing is guessed. -#}
+{% macro zone_list(groups, open_first=false) -%}
+{% for zone, items in groups %}<details class="wq-quest-zone"{% if open_first and loop.first %} open{% endif %}>
+  <summary><strong>{{ zone }}</strong> <span class="note">· {{ items|length }}</span></summary>
+  <ul class="wq-detail-list wq-quest-list">{% for it in items %}<li>{{ it.name }} <span class="note">#{{ it.id }}</span></li>{% endfor %}</ul>
+</details>{% else %}<p class="note">None.</p>{% endfor %}
+{%- endmacro %}
+{% block content %}
+<div class="section-head"><h1>{{ cname }}: completed quests</h1></div>
+<p class="note"><a href="{{ mp }}/characters/{{ cid }}/view">Back to {{ cname }}</a> · {{ ed_name }} · {{ total }} completed, from Blizzard</p>
+<div class="panel wq-card">
+<form method="get" action="{{ mp }}/characters/{{ cid }}/quests" class="wq-quest-tools">
+  <label><span class="wq-lab">Search quests or zones</span><input type="search" name="q" value="{{ query }}" maxlength="60"></label>
+  {% if choices %}<label><span class="wq-lab">Compare with</span><select name="compare"><option value="0">No one</option>{% for id, label in choices|alpha(1) %}<option value="{{ id }}"{% if other and other.id == id %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endif %}
+  <button class="btn" type="submit">Show</button>
+</form>
+{% if not choices %}<p class="note">To compare, another character in {{ ed_name }} needs its Progress shared with you.</p>{% endif %}
+{% if no_zones %}<p class="note">Blizzard doesn't serve quest details for {{ ed_name }} here, so zones and quest names can't be shown; quests are listed by number.</p>
+{% elif zone_from %}<p class="note">Zones and names come from Blizzard's {{ zone_from }} quest data (quest numbers are shared between the games; a zone can differ).</p>{% endif %}
+{% if unknown and not no_zones %}<p class="note" role="status">{{ unknown }} quest{{ "" if unknown == 1 else "s" }} under "{{ not_yet }}"{% if waiting %}: QuestersBoard is asking Blizzard for their zones a few at a time. Reload in a minute or two{% endif %}.</p>{% endif %}
+<p class="note">Prerequisites and quest chains aren't known: Blizzard doesn't provide them.</p>
+</div>
+{% if lists %}
+<div class="wq-quest-compare">
+{% for key, label, groups, n in lists %}<section class="panel wq-card wq-quest-col">
+  <h2>{{ label }} <span class="note">· {{ n }}</span></h2>
+  {{ zone_list(groups) }}
+</section>{% endfor %}
+</div>
+{% else %}
+<section class="panel wq-card">
+  <h2>By zone, A to Z</h2>
+  {{ zone_list(groups, true) }}
+</section>
+{% endif %}
+<p class="note">Quest details use data from Blizzard Entertainment's Battle.net API. QuestersBoard isn't made, endorsed or supported by Blizzard.</p>
+{% endblock %}

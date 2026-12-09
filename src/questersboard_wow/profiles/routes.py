@@ -178,6 +178,48 @@ def router(cfg: Config) -> APIRouter:
                                                       "refreshed": owner and request.query_params.get("refreshed") == "1",
                                                       **_details_ctx(w)})
 
+    @r.get(mp + "/characters/{character_id}/quests")
+    def character_quests(request: Request, character_id: int, q: str = "", compare: int = 0):
+        """Completed quests by zone, and Compare with another character, as this viewer may see them.
+        Both need the Progress group visible to the viewer (the owner always sees it)."""
+        from . import quests as qmod
+        sess, a = session_or_login(request)
+        w = W(request)
+        q = q.strip()[:60]
+        with w.db.tx() as s:
+            ch, prof, vis = profiles.view_character(s, w.cfg, a, character_id)
+            if "progress" not in vis:
+                raise NotFound("Character not found.")
+            vguilds = profiles.viewer_guilds(s, a.member_id)
+            mine = qmod.rows(s, w.cfg, prof)
+            waiting = qmod.ask_for_zones(s, w.cfg, prof)
+            other = None
+            lists = None
+            if compare:
+                oc = s.get(Character, compare)
+                op = s.get(profiles.CharacterProfile, compare) if oc is not None else None
+                if (oc is None or op is None or oc.archived_at is not None or oc.id == ch.id
+                        or op.edition != prof.edition
+                        or "progress" not in profiles.visible_groups(op, oc, a.member_id, vguilds)):
+                    raise NotFound("That character isn't one you can compare with.")
+                theirs = qmod.rows(s, w.cfg, op)
+                waiting = qmod.ask_for_zones(s, w.cfg, op) or waiting
+                c3 = qmod.compare(mine, theirs)
+                lists = [("both", "Done by both", qmod.grouped(c3["both"], q), len(c3["both"])),
+                         ("only_a", f"Only {ch.name}", qmod.grouped(c3["only_a"], q), len(c3["only_a"])),
+                         ("only_b", f"Only {oc.name}", qmod.grouped(c3["only_b"], q), len(c3["only_b"]))]
+                other = {"id": oc.id, "name": oc.name}
+            choices = qmod.compare_choices(s, a.member_id, ch, prof, profiles.visible_groups, vguilds)
+            unknown = sum(1 for x in mine if x["zone"] == qmod.NOT_YET)
+            src = qmod.source(w.cfg, prof)
+            ctx = {"title": f"{ch.name}: completed quests", "cid": ch.id, "cname": ch.name,
+                   "ed_name": w.cfg.edition(prof.edition).name, "total": len(mine), "query": q,
+                   "groups": qmod.grouped(mine, q), "other": other, "lists": lists, "choices": choices,
+                   "unknown": unknown, "waiting": waiting, "not_yet": qmod.NOT_YET,
+                   "owner_view": ch.member_id == a.member_id, "no_zones": src is None,
+                   "zone_from": src[2] if src and src[2] != w.cfg.edition(prof.edition).name else ""}
+        return render(request, "packs/wow/quests.html", ctx)
+
     @r.get(mp + "/characters/{character_id}/portrait/{key}")
     def character_portrait(request: Request, character_id: int, key: str):
         """The portrait, fetched from Blizzard by QuestersBoard (visitors' browsers never contact Blizzard)."""

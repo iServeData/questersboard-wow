@@ -115,3 +115,12 @@
 .dnd-plain .dnd-badge{border-color:rgba(255,255,255,.18)}
 .dnd-plain .dnd-badge b{border-color:#9e1b12;font-size:1.1rem}
 .dnd-plain .wq-detail-group>summary .note{text-transform:none;letter-spacing:0;font-weight:400}
+/* Completed quests and Compare (new page; nothing above changes) */
+.wq-quest-tools{display:flex;flex-wrap:wrap;gap:.75rem;align-items:flex-end}
+.wq-quest-tools label{display:flex;flex-direction:column;min-width:14rem}
+.wq-quest-zone{border-top:1px solid rgba(255,255,255,.12);padding:.35rem 0}
+.wq-quest-zone>summary{cursor:pointer}
+.wq-quest-list{margin:.35rem 0 .2rem 1rem}
+.wq-quest-compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+@media (max-width:900px){.wq-quest-compare{grid-template-columns:1fr}}
+.wq-quest-col h2{font-size:1.1rem}

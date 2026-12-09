@@ -76,6 +76,10 @@ def _blizzard(r: dict) -> None:
     _positive(bz.get("icon_lookups", 120), "[blizzard] icon_lookups", 0)
     if _positive(bz.get("recipe_lookups", 80), "[blizzard] recipe_lookups", 0) > 500:
         raise ConfigError("[blizzard] recipe_lookups must be 500 or less")
+    if _positive(bz.get("quest_zone_lookups", 50), "[blizzard] quest_zone_lookups", 0) > 200:
+        raise ConfigError("[blizzard] quest_zone_lookups must be 200 or less")
+    if not 5 <= _positive(bz.get("quest_zone_pause_seconds", 20), "[blizzard] quest_zone_pause_seconds") <= 600:
+        raise ConfigError("[blizzard] quest_zone_pause_seconds must be 5 to 600")
     if _positive(bz.get("refresh_all_max", 10), "[blizzard] refresh_all_max") > 50:
         raise ConfigError("[blizzard] refresh_all_max must be 50 or less")
     arh = bz.get("auto_refresh_hours", 4)

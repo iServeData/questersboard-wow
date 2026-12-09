@@ -13,6 +13,7 @@ import threading
 
 from sqlalchemy import text
 
+from .quests import ZONES_JOB, fill_zones, next_run
 from .refresh import REFRESH_JOB, run_refresh
 
 log = logging.getLogger("questersboard.web.jobs")
@@ -25,9 +26,9 @@ def claim(db, n: int = 5) -> list[dict]:
             UPDATE outbox SET locked_until = now() + interval '2 minutes', attempts = attempts + 1
              WHERE id IN (SELECT id FROM outbox
                            WHERE done_at IS NULL AND dead_at IS NULL AND run_after <= now()
-                             AND (locked_until IS NULL OR locked_until < now()) AND kind = :k
+                             AND (locked_until IS NULL OR locked_until < now()) AND kind IN (:k, :z)
                            ORDER BY run_after LIMIT :n FOR UPDATE SKIP LOCKED)
-            RETURNING id, kind, key, payload, attempts"""), {"k": REFRESH_JOB, "n": n}).mappings().all()
+            RETURNING id, kind, key, payload, attempts"""), {"k": REFRESH_JOB, "z": ZONES_JOB, "n": n}).mappings().all()
         return [dict(r) for r in rows]
 
 
@@ -51,6 +52,9 @@ def run_once(web) -> int:
     jobs = claim(web.db)
     for job in jobs:
         p = job["payload"] or {}
+        if job["kind"] == ZONES_JOB:
+            _zones(web, job, p)
+            continue
         try:
             with web.db.tx() as s:
                 got = run_refresh(s, web.cfg, web.bz, int(p["character_id"]), int(p["member_id"]))
@@ -63,6 +67,22 @@ def run_once(web) -> int:
             continue
         _finish(web.db, job, "" if got == "refreshed" else "not refreshed: the character changed")
     return len(jobs)
+
+
+def _zones(web, job: dict, p: dict) -> None:
+    """Completed quests: look up the next few zones, then queue the rest after a pause (quests.py)."""
+    from questersboard.domain import outbox
+    try:
+        with web.db.tx() as s:
+            left = fill_zones(s, web.cfg, web.bz, int(p["character_id"]))
+    except Exception as exc:  # noqa: BLE001 - recorded on the job; the page queues it again later
+        log.exception("web job %s failed", job["kind"])
+        _finish(web.db, job, f"zones not looked up: {type(exc).__name__}")
+        return
+    _finish(web.db, job)
+    if left:
+        with web.db.tx() as s:
+            outbox.enqueue(s, ZONES_JOB, job["key"], p, run_after=next_run(web.cfg))
 
 
 def start(web, stop: threading.Event | None = None) -> threading.Thread:  # pragma: no cover - service only
