@@ -135,6 +135,32 @@
 .wq-quest-chip b{color:#ffd100}
 .wq-quest-compare .wq-quest-row .wq-tip{left:0;width:min(330px,90vw)}
 @media (max-width:760px){.wq-quest-row .wq-tip{width:auto;left:auto}}
+/* Completed quests on the Chronicle's weathered parchment (the Adventure Chronicler log look, core .ac-log), and
+   the quest popup on the same parchment like the quest log in game. The tools above keep the site's styling. */
+.wq-quest-board{margin:8px 0 4px;padding:8px 16px;color:#1e1308;line-height:1.45;border:1px solid #8a6428;border-radius:4px;
+  background:radial-gradient(ellipse at center,rgba(226,208,166,.82) 0,rgba(226,208,166,.72) 60%,rgba(226,208,166,.38) 100%),linear-gradient(rgba(70,45,20,.28),rgba(45,28,10,.38)),url(../../adventure/parchment.png) center/cover,#b89a63;
+  box-shadow:inset 0 0 36px rgba(60,35,10,.55)}
+.wq-quest-board .wq-quest-zone{border-top:1px solid rgba(78,58,34,.35);padding:.4rem 0}
+.wq-quest-board .wq-quest-zone:first-child{border-top:0}
+.wq-quest-board .wq-quest-zone>summary{color:#2b1c0c}
+.wq-quest-board .wq-quest-zone>summary strong{font-size:1.05rem;letter-spacing:.02em}
+.wq-quest-board .note{color:#4a3418;opacity:1}
+.wq-quest-board .wq-quest-row .wq-item-btn{color:#1e1308}
+.wq-quest-board .wq-quest-row .wq-item-btn:hover,.wq-quest-board .wq-quest-row.is-open .wq-item-btn{border-color:#8a6428}
+.wq-quest-board .wq-quest-row .wq-item-btn:focus-visible{outline:2px solid #451c05;outline-offset:1px}
+.wq-quest-board .wq-quest-lvl{background:rgba(43,28,12,.85);border-color:#8a6428;color:#f0d68a}
+.wq-quest-board .wq-quest-times{color:#6b2a08;font-weight:700}
+.wq-quest-board .wq-quest-from{border-color:#8a6428;color:#4a3418}
+.wq-quest-board .wq-quest-tip{color:#1e1308;border:1px solid #8a6428;box-shadow:0 12px 32px rgba(0,0,0,.55),inset 0 0 30px rgba(60,35,10,.5);
+  background:radial-gradient(ellipse at center,rgba(226,208,166,.86) 0,rgba(226,208,166,.76) 60%,rgba(226,208,166,.45) 100%),linear-gradient(rgba(70,45,20,.2),rgba(45,28,10,.3)),url(../../adventure/parchment.png) center/cover,#b89a63}
+.wq-quest-board .wq-quest-tip .wq-tip-name{color:#3b1a04;font-family:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;font-size:1.08rem}
+.wq-quest-board .wq-quest-tip .wq-tip-gold{color:#5c2a06}
+.wq-quest-board .wq-quest-tip .wq-tip-white{color:#1e1308;font-weight:600}
+.wq-quest-board .wq-quest-tip .note{color:#4a3418}
+.wq-quest-board .wq-quest-desc{color:#1e1308}
+.wq-quest-board .wq-quest-foot{border-top-color:rgba(78,58,34,.45)}
+.wq-quest-board .wq-coin{box-shadow:0 0 0 1px rgba(43,28,12,.6)}
+@media (max-width:760px){.wq-quest-board{padding:6px 10px}}
 .wq-quest-compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
 @media (max-width:900px){.wq-quest-compare{grid-template-columns:1fr}}
 .wq-quest-col h2{font-size:1.1rem}
@@ -146,3 +172,7 @@
 .wq-qc-not_done{border-color:rgba(214,170,90,.6);color:#e0c48a}
 .wq-qc-no_list,.wq-qc-hidden{color:#b8b8b8}
 .wq-qc-event{margin-top:1rem}
+/* each quest row carries the add-on's quest icon on a small dark disc, as in the Chronicle log */
+.wq-quest-board .wq-quest-row>.wq-item-btn{padding-left:28px;background-repeat:no-repeat;background-position:4px 50%,0 0;background-size:18px 18px,auto;
+  background-image:url(../../adventure/icon_quest.png),radial-gradient(circle at 13px 50%,rgba(43,28,12,.88) 0 11px,rgba(43,28,12,0) 12px)}
+.wq-quest-board .wq-quest-row>.wq-item-btn:hover,.wq-quest-board .wq-quest-row.is-open>.wq-item-btn{background-color:rgba(60,38,14,.14)}

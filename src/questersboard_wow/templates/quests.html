@@ -48,13 +48,13 @@
 <div class="wq-quest-compare">
 {% for key, label, groups, n in lists %}<section class="panel wq-card wq-quest-col">
   <h2>{{ label }} <span class="note">· {{ n }}</span></h2>
-  {{ zone_list(groups) }}
+  <div class="wq-quest-board">{{ zone_list(groups) }}</div>
 </section>{% endfor %}
 </div>
 {% else %}
 <section class="panel wq-card">
   <h2>By zone, A to Z</h2>
-  {{ zone_list(groups, true) }}
+  <div class="wq-quest-board">{{ zone_list(groups, true) }}</div>
 </section>
 {% endif %}
 <p class="note">Quest details use data from Blizzard Entertainment's Battle.net API. QuestersBoard isn't made, endorsed or supported by Blizzard.</p>
