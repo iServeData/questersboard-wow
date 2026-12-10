@@ -168,8 +168,13 @@ def router(cfg: Config) -> APIRouter:
             owner = ch.member_id == a.member_id
             guild_ok = bool(prof.guild_id) and "guild" in vis and \
                 (prof.edition, prof.region, prof.guild_id) in profiles.viewer_guilds(s, a.member_id)
-            # Recipes an import's lookups didn't reach: (re)queue them, so older imports fill in too.
-            recipes_waiting = "professions" in vis and profiles.ask_for_recipes(s, w.cfg, prof)
+            # Recipes an import's lookups didn't reach: (re)queue them, so older imports fill in too. The open
+            # page asks again with ?refill=1 to swap the list in as batches land; that only reads, so it
+            # never moves the next batch forward.
+            if request.query_params.get("refill") == "1":
+                recipes_waiting = "professions" in vis and profiles.recipes_missing(prof.groups) > 0
+            else:
+                recipes_waiting = "professions" in vis and profiles.ask_for_recipes(s, w.cfg, prof)
             s.expunge(ch)
             s.expunge(prof)
         with w.db.tx() as s:
