@@ -168,6 +168,8 @@ def router(cfg: Config) -> APIRouter:
             owner = ch.member_id == a.member_id
             guild_ok = bool(prof.guild_id) and "guild" in vis and \
                 (prof.edition, prof.region, prof.guild_id) in profiles.viewer_guilds(s, a.member_id)
+            # Recipes an import's lookups didn't reach: (re)queue them, so older imports fill in too.
+            recipes_waiting = "professions" in vis and profiles.ask_for_recipes(s, w.cfg, prof)
             s.expunge(ch)
             s.expunge(prof)
         with w.db.tx() as s:
@@ -175,6 +177,7 @@ def router(cfg: Config) -> APIRouter:
         return render(request, "packs/wow/character_view.html", {"guild_links": guild_links, "title": ch.name, "c": ch, "d": prof, "visible": vis,
                                                       "owner_view": owner, "open_groups": True,
                                                       "portrait_key": "main-raw", "guild_ok": guild_ok,
+                                                      "recipes_waiting": recipes_waiting,
                                                       "refreshed": owner and request.query_params.get("refreshed") == "1",
                                                       **_details_ctx(w)})
 

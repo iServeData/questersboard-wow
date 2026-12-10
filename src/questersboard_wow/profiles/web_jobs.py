@@ -13,6 +13,7 @@ import threading
 
 from sqlalchemy import text
 
+from .domain import RECIPES_JOB, fill_recipes
 from .quests import ZONES_JOB, fill_zones, next_run
 from .refresh import REFRESH_JOB, run_refresh
 
@@ -26,9 +27,10 @@ def claim(db, n: int = 5) -> list[dict]:
             UPDATE outbox SET locked_until = now() + interval '2 minutes', attempts = attempts + 1
              WHERE id IN (SELECT id FROM outbox
                            WHERE done_at IS NULL AND dead_at IS NULL AND run_after <= now()
-                             AND (locked_until IS NULL OR locked_until < now()) AND kind IN (:k, :z)
+                             AND (locked_until IS NULL OR locked_until < now()) AND kind IN (:k, :z, :r)
                            ORDER BY run_after LIMIT :n FOR UPDATE SKIP LOCKED)
-            RETURNING id, kind, key, payload, attempts"""), {"k": REFRESH_JOB, "z": ZONES_JOB, "n": n}).mappings().all()
+            RETURNING id, kind, key, payload, attempts"""), {"k": REFRESH_JOB, "z": ZONES_JOB, "r": RECIPES_JOB,
+                                                       "n": n}).mappings().all()
         return [dict(r) for r in rows]
 
 
@@ -54,6 +56,9 @@ def run_once(web) -> int:
         p = job["payload"] or {}
         if job["kind"] == ZONES_JOB:
             _zones(web, job, p)
+            continue
+        if job["kind"] == RECIPES_JOB:
+            _recipes(web, job, p)
             continue
         try:
             with web.db.tx() as s:
@@ -83,6 +88,22 @@ def _zones(web, job: dict, p: dict) -> None:
     if left:
         with web.db.tx() as s:
             outbox.enqueue(s, ZONES_JOB, job["key"], p, run_after=next_run(web.cfg))
+
+
+def _recipes(web, job: dict, p: dict) -> None:
+    """Known recipes: look up the next batch of icons and tooltips, then queue the rest after a pause."""
+    from questersboard.domain import outbox
+    try:
+        with web.db.tx() as s:
+            left = fill_recipes(s, web.cfg, web.bz, int(p["character_id"]))
+    except Exception as exc:  # noqa: BLE001 - recorded on the job; the next import queues it again
+        log.exception("web job %s failed", job["kind"])
+        _finish(web.db, job, f"recipes not looked up: {type(exc).__name__}")
+        return
+    _finish(web.db, job)
+    if left:
+        with web.db.tx() as s:
+            outbox.enqueue(s, RECIPES_JOB, job["key"], p, run_after=next_run(web.cfg))
 
 
 def start(web, stop: threading.Event | None = None) -> threading.Thread:  # pragma: no cover - service only

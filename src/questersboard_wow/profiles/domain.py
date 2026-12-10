@@ -408,6 +408,7 @@ def import_profile(s: Session, cfg: Config, bz, actor: Actor, character_id: int,
     from questersboard.domain import boards
     boards.recheck_offers(s, ch.id)     # Can craft offers close if Blizzard no longer shows the recipe
     boss_kills.read_safely(s, cfg, bz, ch, ns)
+    ask_for_recipes(s, cfg, prof)       # more recipes than one import's lookups: the rest in the background
     return prof
 
 
@@ -561,7 +562,8 @@ def _linked_icon(s: Session, bz, region: str, sns: str, body: dict, default_path
 def _resolve_recipes(s: Session, cfg: Config, bz, ed, region: str, data: dict, before: dict | None,
                      first: set[str] | None = None) -> None:
     """Icons and tooltips for known recipes. What an earlier import found is kept (by recipe id), so each
-    import looks up at most [blizzard] recipe_lookups new recipes and later refreshes fill in the rest.
+    import looks up at most [blizzard] recipe_lookups new recipes; the rest follow in the background
+    (fill_recipes), a batch at a time.
     Recipes named in `first` (the character's open craft offers) are looked up before the others.
     detail_icons = false skips this."""
     bzc = cfg["blizzard"]
@@ -604,6 +606,50 @@ def _resolve_recipes(s: Session, cfg: Config, bz, ed, region: str, data: dict, b
             r["seen"] = (now() + timedelta(days=7)).date().isoformat()   # nothing: retry in a week
         else:
             r["rv"] = RECIPE_DATA_VERSION           # a lookup that failed now keeps the old details
+
+
+RECIPES_JOB = "web.recipe_details"
+
+
+def recipes_missing(groups: dict | None) -> int:
+    """Known recipes still without an icon or tooltip that aren't waiting a week after Blizzard had nothing."""
+    stamp = now().date().isoformat()
+    n = 0
+    for p in (groups or {}).get("professions") or []:
+        for r in (p.get("recipes") or []) if isinstance(p, dict) else []:
+            if isinstance(r, dict) and not (r.get("icon") or r.get("tip")) and r.get("seen", "") < stamp:
+                n += 1
+    return n
+
+
+def ask_for_recipes(s: Session, cfg: Config, prof: CharacterProfile | None) -> bool:
+    """Queue the rest of a character's recipe lookups when an import's [blizzard] recipe_lookups ran out.
+    True when queued."""
+    bzc = cfg["blizzard"]
+    if (prof is None or not bzc.get("enabled") or not bzc.get("detail_icons", True)
+            or not bzc.get("recipe_lookups", 80) or not recipes_missing(prof.groups)):
+        return False
+    from questersboard.domain import outbox
+    outbox.enqueue(s, RECIPES_JOB, str(prof.character_id), {"character_id": prof.character_id})
+    return True
+
+
+def fill_recipes(s: Session, cfg: Config, bz, character_id: int) -> int:
+    """The web service's half: look up the next [blizzard] recipe_lookups recipes for one character through
+    the cached Blizzard client, keeping what is already known. Returns how many are still missing."""
+    import copy
+    prof = s.get(CharacterProfile, character_id, with_for_update=True)
+    if prof is None or not cfg["blizzard"].get("enabled") or not recipes_missing(prof.groups):
+        return 0
+    ed = cfg.edition(prof.edition)
+    data = copy.deepcopy(prof.groups or {})
+    offered = {(p.recipe_name or p.title or "").casefold() for p in s.scalars(
+        select(BoardPost).where(BoardPost.character_id == character_id, BoardPost.state == "open",
+                                BoardPost.kind == "can_craft"))}
+    _resolve_recipes(s, cfg, bz, ed, prof.region, data, prof.groups, offered)
+    prof.groups = data
+    s.flush()
+    return recipes_missing(data)
 
 
 def _static_page(s: Session, bz, region: str, ref, sns: str, hours: float) -> dict:
