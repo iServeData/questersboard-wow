@@ -201,36 +201,46 @@ def ask_for_zones(s: Session, cfg: Config, prof: CharacterProfile) -> bool:
 
 
 def fill_zones(s: Session, cfg: Config, bz, character_id: int) -> int:
-    """The web service's half: look up at most [blizzard] quest_zone_lookups missing zones for one
-    character through the cached Blizzard client. Returns how many are still missing."""
+    """The web service's half: look up at most [blizzard] quest_zone_lookups missing quests and reward items
+    for one character through the cached Blizzard client. Returns how many are still missing.
+
+    The reward items of quests already looked up don't wait for every other quest: while both are pending,
+    half of each run's budget goes to the items, so one quest Blizzard keeps failing on can't hold back the
+    item popups of all the others."""
+    from questersboard_wow.items import domain as item_links
     prof = s.get(CharacterProfile, character_id)
     if prof is None or not cfg["blizzard"].get("enabled"):
         return 0
-    todo = _resolve(s, cfg, prof, [q[0] for q in quest_list(prof)])[1]
+    ids = [q[0] for q in quest_list(prof)]
     budget = int(cfg["blizzard"].get("quest_zone_lookups", 50))
     hours = cfg["blizzard"].get("cache_hours_static", 168)
-    left = len(todo)
-    for qid, src in list(todo.items())[:budget]:
+
+    def items_due():
+        done = _resolve(s, cfg, prof, ids)[0]
+        return reward_cards(s, cfg, prof, [i for d in done.values() for i in reward_ids(d.get("info") or {})])[1]
+
+    todo = _resolve(s, cfg, prof, ids)[1]
+    need = items_due()
+    for_items = (budget // 2 if todo else budget) if need else 0
+    for_quests = budget - for_items
+    quest_ok = True
+    for qid, src in list(todo.items())[:for_quests]:
         try:
             bz.get(s, src[0], f"/data/wow/quest/{qid}", src[1], hours)
         except Exception:                     # noqa: BLE001 - Blizzard busy or down: try the rest later
-            return left
-        left -= 1
-        budget -= 1
-    if left == 0:                             # a quest's own game answered without a zone: the next game is due
-        left = len(_resolve(s, cfg, prof, [q[0] for q in quest_list(prof)])[1])
-    if left == 0:                             # then the reward items' popups (item and its icon)
-        from questersboard_wow.items import domain as item_links
-        done = _resolve(s, cfg, prof, [q[0] for q in quest_list(prof)])[0]
-        items = [i for d in done.values() for i in reward_ids(d.get("info") or {})]
-        need = reward_cards(s, cfg, prof, items)[1]
-        for iid, ed, region in need[:max(budget, 0)]:
-            try:
-                item_links.by_id(s, bz, ed, region, hours, iid)
-            except Exception:                 # noqa: BLE001
-                break
-        left = len(reward_cards(s, cfg, prof, items)[1]) if need[:max(budget, 0)] else len(need)
-    return left
+            quest_ok = False
+            break
+        for_quests -= 1
+    if quest_ok and for_quests > 0:           # quests settled this run may have items of their own
+        need = items_due()
+        for_items += for_quests
+    for iid, ed, region in need[:max(for_items, 0)]:
+        try:
+            item_links.by_id(s, bz, ed, region, hours, iid)
+        except Exception:                     # noqa: BLE001
+            break
+    left = len(_resolve(s, cfg, prof, ids)[1])
+    return left + len(items_due())
 
 
 def next_run(cfg: Config):
@@ -243,12 +253,13 @@ def rows(s: Session, cfg: Config, prof: CharacterProfile) -> list[dict]:
     the parsed quest lookup (description, levels, rewards; adventure_lookup.parse_quest), {} until looked up."""
     lst = quest_list(prof)
     info = cached(s, cfg, prof, [q[0] for q in lst])
-    cards = reward_cards(s, cfg, prof, [i for g in info.values() for i in reward_ids(g.get("info") or {})])[0]
+    cards, due = reward_cards(s, cfg, prof, [i for g in info.values() for i in reward_ids(g.get("info") or {})])
+    pending = {t[0] for t in due}             # still to look up; the rest Blizzard has no item details for
     for g in info.values():
         i = g.get("info") or {}
         if i.get("reward_ids"):
             i["reward_list"] = [{"id": r[0], "name": (cards.get(r[0]) or {}).get("name") or r[1], "qty": r[2],
-                                 "card": cards.get(r[0])} for r in i["reward_ids"]]
+                                 "card": cards.get(r[0]), "pending": r[0] in pending} for r in i["reward_ids"]]
     out = []
     for qid, name in lst:
         got = info.get(qid)

@@ -23,7 +23,14 @@
     {% if t.transmog %}<div class="wq-tip-transmog">{{ t.transmog }}</div>{% endif %}
     {% if t.sell %}<div>Sell Price: {{ money.coins(t.sell) }}</div>{% endif %}
   </div>
-</div>{% else %}<div class="wq-quest-reward wq-quest-reward-plain"><span class="wq-icon wq-icon-none" aria-hidden="true"></span><span class="wq-item-name">{{ r.name }}{% if r.qty > 1 %} ×{{ r.qty }}{% endif %}</span> <span class="note">(details not looked up yet)</span></div>{% endif %}{% endmacro %}
+</div>{% else %}<div class="wq-item wq-quest-reward wq-quest-reward-plain" data-tip>
+  <button type="button" class="wq-item-btn" aria-expanded="false"><span class="wq-icon wq-icon-none" aria-hidden="true"></span><span class="wq-item-name">{{ r.name }}{% if r.qty > 1 %} ×{{ r.qty }}{% endif %}</span></button>
+  <div class="wq-tip" role="tooltip">
+    <div class="wq-tip-name">{{ r.name }}</div>
+    {% if r.pending %}<div class="note">Item details are being looked up from Blizzard; they show here in a few minutes.</div>
+    {% else %}<div class="note">Blizzard's item data has no details for this item.</div>{% endif %}
+  </div>
+</div>{% endif %}{% endmacro %}
 {#- One quest row with its popup (the shared gear-tooltip behaviour: hover or keyboard focus, tap on phones).
     e: a grouped entry (profiles/quests.py _entries). -#}
 {% macro quest_row(e) %}{% set i = e.info %}
