@@ -8,9 +8,10 @@ guessing. It never fills The story, the Outcome, attendance, clears, achievement
 The boxes it can fill (the editor's field names):
   attempted  The plan: the quests already in the log when recording started.
   happened   What happened: how long it was recorded, the places, quests accepted and turned in, bosses
-             defeated, battlegrounds and deaths.
+             defeated, battlegrounds and deaths; only what the log marked confirmed or seen.
   moments    Best moments: quests turned in, bosses defeated, battlegrounds won, items received and bookmarks,
-             with 24-hour times in the writer's time zone.
+             with 24-hour times in the writer's time zone; anything the log was less sure of keeps its
+             word ("probably", "uncertain").
 """
 
 from __future__ import annotations
@@ -83,8 +84,11 @@ def plan(log: dict) -> str:
     return f"Quests in my log at the start: {_names(quests)}{tail}."
 
 
+SURE = ("confirmed", "seen", None)   # What happened states these plainly; "probably" and "uncertain" stay out
+
+
 def happened(log: dict) -> str:
-    obs = log.get("observations") or []
+    obs = [o for o in log.get("observations") or [] if o.get("certainty") in SURE]
     s_ = log.get("session") or {}
     parts = []
     zones = _distinct(o["data"].get("zone") or o["data"].get("map") for o in obs if o["type"] == "zone.enter")
