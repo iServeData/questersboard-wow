@@ -24,7 +24,12 @@
       </div>
       <div class="ac-pop-body" data-ac-pop-body></div>
     </div>
-    <p class="note">The log is for your writing only: it never fills in your story, outcome, attendance or achievements.</p>
+    {% if alog_draft and (alog_draft.attempted or alog_draft.happened or alog_draft.moments) %}<div class="ac-draft" data-ac-draft hidden>
+      <button class="btn" type="button" data-ac-draft-btn>Draft from my log</button>
+      {% for k in ("attempted", "happened", "moments") %}{% if alog_draft[k] %}<pre class="ac-draft-part" data-ac-draft-part="{{ k }}" hidden>{{ alog_draft[k] }}</pre>{% endif %}{% endfor %}
+      <p class="note">Fills only empty boxes, with what the log recorded. You edit it and press Save; nothing is published by itself.</p>
+    </div>{% endif %}
+    <p class="note">The log is for your writing only: it never fills in The story, Outcome, attendance or achievements.</p>
     <p class="btns"><a class="btn ghost" href="{{ mp }}/chronicle/import?entry={{ e.id }}">Update from a newer export</a></p>
     <form method="post" action="{{ mp }}/chronicle/{{ e.id }}/log_remove" data-keep-story>{{ csrf_field() }}<button class="linkish" type="submit" data-confirm="Remove this log from the story? Your story text stays.">Remove the log</button></form>
     {% else %}

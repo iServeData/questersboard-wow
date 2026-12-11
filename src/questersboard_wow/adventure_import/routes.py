@@ -11,6 +11,7 @@ from questersboard.domain.errors import Invalid, NotFound, PermissionDenied
 from questersboard.models import ChronicleEntry, Event, Member
 
 from . import domain as ai_domain
+from . import draft as ai_draft
 
 PAGE = "packs/wow/adventure_import.html"
 
@@ -36,7 +37,8 @@ def editor_context(request: Request, s, a, e, ev) -> dict:
     if imp is not None:
         alog.update(alog=imp, alog_rows=ai_domain.rows(w.cfg, imp.log, atz),
                     alog_sum=ai_domain.summary(w.cfg, imp.log, atz),
-                    alog_overlap=ai_domain.overlap_note(imp, ev, atz))
+                    alog_overlap=ai_domain.overlap_note(imp, ev, atz),
+                    alog_draft=ai_draft.draft(imp.log, atz, w.cfg["chronicle"].get("max_body_chars", 8000)))
     return alog
 
 
