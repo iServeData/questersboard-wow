@@ -28,7 +28,8 @@ SLOT_TEMPLATES = {
 # page: (last updated, sha256 of that page's templates in slot order). Help has no date on the page.
 PAGES = {
     # 2026-12-08: Completed quests and Compare (the completed list follows Progress sharing; zones are cached game data)
-    "privacy": ("2026-12-08", "d19dc1815683ffa65faac884521cee12c34d8bc69e7a502281034687bdf5f5fc"),
+    # 2026-12-11: Draft from my log (fills empty story boxes from the writer's own log, in the browser, until Save)
+    "privacy": ("2026-12-11", "65f43d1a59aefd915b61289b8683bac3319af94117c28148021395775afaf6cd"),
     "terms": ("2026-11-16", "f372a7ace1a830d05f9d4050da6580ff4c5f2f82a41cac69744040c17efee2f6"),
 }
 
