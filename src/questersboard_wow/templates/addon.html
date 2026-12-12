@@ -15,8 +15,33 @@
   {% if ap.sha256 %}<p class="note">SHA-256 of the file: <code class="addon-hash">{{ ap.sha256 }}</code>. It lets you check the download arrived intact; it doesn't make a copy from somewhere else safe, so download it only from here or the source page.</p>{% endif %}
   {% if ap.notice %}<p class="caveat">{{ ap.notice }}</p>{% endif %}
 </section>
+{% if scripts_on %}<section class="panel addon-scripts" aria-labelledby="addon-easy">
+  <h2 class="sub" id="addon-easy">Install for me</h2>
+  <p>Optional: a small script that does the steps below for you. It downloads {{ ap.version }} from the same place as the Download button, stops unless the SHA-256 matches, finds the Forever <code>AddOns</code> folder (or asks you), and swaps in the new <code>AdventureChronicler</code> folder. An older copy is moved to your temporary folder, not deleted. It changes nothing else; your saved logs stay where they are. You can open the script in a text editor and read it first.</p>
+  <div class="addon-script-grid">
+    <div class="addon-script">
+      <h3>Windows</h3>
+      <p class="btns"><a class="btn" href="{{ mp }}/addon/{{ win_script }}" download="{{ win_script }}">Windows script</a></p>
+      <ol>
+        <li>Close the game.</li>
+        <li>In Downloads, right-click <code>{{ win_script }}</code> and choose <strong>Run with PowerShell</strong>.</li>
+        <li>If Windows asks about running it, choose Open or Yes. Answer its questions in the blue window.</li>
+      </ol>
+    </div>
+    <div class="addon-script">
+      <h3>Mac</h3>
+      <p class="btns"><a class="btn" href="{{ mp }}/addon/{{ mac_script }}" download="{{ mac_script }}">Mac script</a></p>
+      <ol>
+        <li>Close the game.</li>
+        <li>Open Terminal (Applications, Utilities).</li>
+        <li>Paste this and press Return: <code class="addon-run">bash ~/Downloads/{{ mac_script }}</code></li>
+      </ol>
+    </div>
+  </div>
+  <p class="note">Prefer to do it yourself? The steps below do the same thing by hand.</p>
+</section>{% endif %}
 <section class="panel" aria-labelledby="addon-install">
-  <h2 class="sub" id="addon-install">Install</h2>
+  <h2 class="sub" id="addon-install">Install{% if scripts_on %} by hand{% endif %}</h2>
   <ol>
     <li>Close the game.</li>
     <li>Unzip the download. Move the add-on's folder into the game's <code>AddOns</code> folder. The add-on's folder, with its <code>.toc</code> file inside, goes straight into <code>AddOns</code>, not inside another folder.
@@ -25,11 +50,13 @@
         {% if ap.addons_path_windows %}<li><span>Windows</span><code>{% for part in ap.addons_path_windows.split("\\") %}{{ part }}{% if not loop.last %}\<wbr>{% endif %}{% endfor %}</code></li>{% endif %}
         {% if ap.addons_path_mac %}<li><span>Mac</span><code>{% for part in ap.addons_path_mac.split("/") %}{{ part }}{% if not loop.last %}/<wbr>{% endif %}{% endfor %}</code></li>{% endif %}
       </ul>{% endif %}
+      {% include "packs/wow/_addon_steps.html" %}
       <p class="note">If you installed the game somewhere else, the start of the path is different. To find it, open the Battle.net app, pick World of Warcraft and the Forever version, click the gear next to Play and choose Show in Explorer (Show in Finder on a Mac). Then open <code>_forever_</code>, <code>Interface</code> and <code>AddOns</code>. If there's no <code>AddOns</code> folder yet, create it.</p></li>
-    <li>Start the game and make sure the add-on is ticked in the AddOns list on the character screen.</li>
+    <li>Start the game and make sure the add-on is ticked in the AddOns list on the character screen.
+      {% include "packs/wow/_addon_steps_game.html" %}</li>
     <li>Type <code>/ac</code> in chat to open it.</li>
   </ol>
-  <p class="note">The add-on keeps its log on your computer only. It doesn't connect to the internet, change how the game plays, or send anything anywhere; you choose when to export, and copy it yourself.{% if import_on %} Then <a href="{{ mp }}/chronicle/import">import your log</a> to write a story from it.{% endif %}</p>
+  <p class="note">The add-on keeps its log on your computer only. It doesn't connect to the internet or change how the game plays. Quest check only talks to your own party, in game; you choose when to export your log, and copy it yourself.{% if import_on %} Then <a href="{{ mp }}/chronicle/import">import your log</a> to write a story from it.{% endif %}</p>
 </section>
 <section class="wq-changelog addon-changelog" aria-labelledby="addon-changes">
   <h2 class="sub" id="addon-changes">Changelog</h2>

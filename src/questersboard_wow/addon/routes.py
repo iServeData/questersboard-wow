@@ -6,12 +6,14 @@ import logging
 from pathlib import Path
 
 from fastapi import APIRouter, Request
+from fastapi.responses import Response
 
 from questersboard.config import Config
 from questersboard.domain.errors import NotFound
 from questersboard.web import seo
 
 from . import changelog as cl
+from . import installers
 
 log = logging.getLogger("questersboard.web")
 
@@ -59,8 +61,31 @@ def router(cfg: Config) -> APIRouter:
         return render(request, "packs/wow/addon.html", {
             "title": f"{ap['name']} add-on", "ap": ap, "log_releases": log_releases, "log_problem": log_problem,
             "log_days": cl.by_date(log_releases),
-            "import_on": w.cfg["adventure_import"]["enabled"],
+            "import_on": w.cfg["adventure_import"]["enabled"], "scripts_on": installers.ready(ap),
+            "win_script": installers.WINDOWS_NAME, "mac_script": installers.MAC_NAME,
             "seo": seo.meta(request, description=(ap["summary"] or f"Download the {ap['name']} add-on.")[:300])},
             public=True)
+
+    def _script(request: Request, make, filename: str):
+        ap = request.app.state.web.cfg["addon_page"]
+        if not installers.ready(ap):
+            raise NotFound("Page not found.")
+        try:
+            body = make(ap)
+        except ValueError as e:
+            log.warning("addon_page install script not offered: %s", e)
+            raise NotFound("Page not found.") from None
+        # Plain text so a browser shows it as text if opened; the attachment name saves it ready to run.
+        return Response(body, media_type="text/plain; charset=utf-8", headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"})
+
+    @r.get(mp + "/addon/" + installers.WINDOWS_NAME)
+    def addon_script_windows(request: Request):
+        return _script(request, installers.windows, installers.WINDOWS_NAME)
+
+    @r.get(mp + "/addon/" + installers.MAC_NAME)
+    def addon_script_mac(request: Request):
+        return _script(request, installers.mac, installers.MAC_NAME)
 
     return r

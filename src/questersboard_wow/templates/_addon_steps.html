@@ -1,0 +1,29 @@
+{# Picture steps for the add-on page: drawn folder windows (no screenshots of the game or of Windows). #}
+<div class="addon-steps">
+  <figure class="addon-step ok">
+    <svg viewBox="0 0 320 170" role="img" aria-labelledby="as-ok-t" class="addon-pic">
+      <title id="as-ok-t">Right: AddOns holds the AdventureChronicler folder, and that folder holds AdventureChronicler.toc.</title>
+      <rect class="w-frame" x="1" y="1" width="318" height="168" rx="8"/>
+      <rect class="w-bar" x="1" y="1" width="318" height="30" rx="8"/>
+      <text class="w-path" x="12" y="21">_forever_ › Interface › <tspan class="w-hi">AddOns</tspan></text>
+      <g transform="translate(16 46)"><path class="w-folder hi" d="M0 4h10l3 3h15v17H0z"/><text class="w-name hi" x="38" y="19">AdventureChronicler</text></g>
+      <g transform="translate(44 80)"><path class="w-file" d="M0 0h14l6 6v18H0z"/><text class="w-name" x="30" y="17">AdventureChronicler.toc</text></g>
+      <g transform="translate(44 112)"><path class="w-folder" d="M0 4h10l3 3h15v17H0z"/><text class="w-name dim" x="38" y="19">core, ui, media …</text></g>
+      <circle class="w-ok" cx="296" cy="56" r="11"/><path class="w-mark" d="M290 56l4 4 8-9"/>
+    </svg>
+    <figcaption>Right: <code>AddOns</code> › <code>AdventureChronicler</code> › <code>AdventureChronicler.toc</code></figcaption>
+  </figure>
+  <figure class="addon-step no">
+    <svg viewBox="0 0 320 170" role="img" aria-labelledby="as-no-t" class="addon-pic">
+      <title id="as-no-t">Not like this: the AdventureChronicler folder sits inside another folder named after the download, so the game can't find it.</title>
+      <rect class="w-frame" x="1" y="1" width="318" height="168" rx="8"/>
+      <rect class="w-bar" x="1" y="1" width="318" height="30" rx="8"/>
+      <text class="w-path" x="12" y="21">_forever_ › Interface › AddOns</text>
+      <g transform="translate(16 46)"><path class="w-folder bad" d="M0 4h10l3 3h15v17H0z"/><text class="w-name bad" x="38" y="19">{{ (ap.download_name or "adventure_chronicler.zip")[:-4] }}</text></g>
+      <g transform="translate(44 80)"><path class="w-folder" d="M0 4h10l3 3h15v17H0z"/><text class="w-name" x="38" y="19">AdventureChronicler</text></g>
+      <g transform="translate(72 114)"><path class="w-file" d="M0 0h14l6 6v18H0z"/><text class="w-name dim" x="30" y="17">AdventureChronicler.toc</text></g>
+      <circle class="w-no" cx="296" cy="56" r="11"/><path class="w-mark" d="M291 51l10 10M301 51l-10 10"/>
+    </svg>
+    <figcaption>Not like this: a folder inside a folder. Move <code>AdventureChronicler</code> up one level.</figcaption>
+  </figure>
+</div>

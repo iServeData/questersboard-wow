@@ -197,3 +197,37 @@
 .wq-quest-board .wq-quest-row>.wq-item-btn{padding-left:28px;background-repeat:no-repeat;background-position:4px 50%,0 0;background-size:18px 18px,auto;
   background-image:url(../../adventure/icon_quest.png),radial-gradient(circle at 13px 50%,rgba(43,28,12,.88) 0 11px,rgba(43,28,12,0) 12px)}
 .wq-quest-board .wq-quest-row>.wq-item-btn:hover,.wq-quest-board .wq-quest-row.is-open>.wq-item-btn{background-color:rgba(60,38,14,.14)}
+/* 1.0.0.dev13: add-on page Install for me scripts and picture steps (drawn, theme colours only) */
+.wq .addon-script-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:12px 0}
+.wq .addon-script{border:1px solid var(--line,rgba(225,228,232,.18));border-radius:8px;padding:12px 14px;min-width:0}
+.wq .addon-script h3{margin:0 0 8px;font-size:1rem}
+.wq .addon-script ol{margin:8px 0 0;padding-left:1.2rem}
+.wq .addon-script code,.wq .addon-run{overflow-wrap:anywhere}
+.wq .addon-run{user-select:all}
+.wq .addon-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,380px));gap:14px;margin:12px 0}
+.wq .addon-step{margin:0;min-width:0}
+.wq .addon-step-game{max-width:380px;margin:10px 0}
+.wq .addon-step figcaption{font-size:.85rem;color:var(--muted,#a3a9b1);margin-top:6px}
+.wq .addon-pic{display:block;width:100%;height:auto}
+.wq .addon-pic .w-frame{fill:rgba(0,0,0,.25);stroke:var(--line,rgba(225,228,232,.18))}
+.wq .addon-pic .w-bar{fill:rgba(255,255,255,.05)}
+.wq .addon-pic text{font:12px var(--font-mono,ui-monospace,Menlo,Consolas,monospace);fill:var(--text,#e1e4e8)}
+.wq .addon-pic .w-path{fill:var(--muted,#a3a9b1)}
+.wq .addon-pic .w-hi,.wq .addon-pic .w-name.hi{fill:var(--sand,#c9b98f);font-weight:600}
+.wq .addon-pic .w-name.dim{fill:var(--muted,#a3a9b1)}
+.wq .addon-pic .w-name.bad{fill:#e07a6a}
+.wq .addon-pic .w-folder{fill:rgba(212,175,95,.35);stroke:var(--sand,#c9b98f)}
+.wq .addon-pic .w-folder.hi{fill:rgba(212,175,95,.75)}
+.wq .addon-pic .w-folder.bad{fill:rgba(224,122,106,.35);stroke:#e07a6a}
+.wq .addon-pic .w-file{fill:rgba(255,255,255,.12);stroke:var(--muted,#a3a9b1)}
+.wq .addon-pic .w-ok{fill:#5f9a52}
+.wq .addon-pic .w-no{fill:#b3473a}
+.wq .addon-pic .w-mark,.wq .addon-pic .g-tm{fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.wq .addon-pic .g-btn{fill:#7a1b12;stroke:var(--sand,#c9b98f)}
+.wq .addon-pic .g-btn-t{fill:var(--sand,#c9b98f);text-anchor:middle;font-weight:600}
+.wq .addon-pic .g-arrow{fill:none;stroke:var(--sand,#c9b98f);stroke-width:1.6}
+.wq .addon-pic .g-list{fill:rgba(0,0,0,.45);stroke:var(--line,rgba(225,228,232,.18))}
+.wq .addon-pic .g-head{fill:var(--sand,#c9b98f);font-weight:600}
+.wq .addon-pic .g-tick{fill:rgba(255,255,255,.08);stroke:var(--muted,#a3a9b1)}
+.wq .addon-pic .g-tick.on{fill:#5f9a52;stroke:#5f9a52}
+.wq .addon-pic text.sm{font-size:11px}
