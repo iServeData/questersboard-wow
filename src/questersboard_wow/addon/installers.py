@@ -71,103 +71,141 @@ WINDOWS_TEMPLATE = r"""# Installs @@NAME@@ into World of Warcraft Forever's AddO
 # Made by the add-on page. Run it by right-clicking this file and choosing Run with PowerShell.
 # It downloads the add-on, checks its SHA-256, and puts its folder into _forever_\Interface\AddOns.
 # Nothing else is changed. Your saved logs (in the game's WTF folder) are left alone.
-$ErrorActionPreference = 'Stop'
+# It shows its questions and the result in small windows, and keeps a log of what it did in
+# %TEMP%\adventure_chronicler_install.log in case something goes wrong.
 $Url = @@URL@@
 $Sha256 = @@SHA@@
 $Version = @@VERSION@@
 $Name = @@NAME@@
 $Standard = @@PATH@@
 $Folder = @@FOLDER@@
+$Title = "$Name $Version installer"
+$LogFile = Join-Path ([System.IO.Path]::GetTempPath()) 'adventure_chronicler_install.log'
+$Gui = $false
+$Owner = $null
+try {
+  Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
+  $Owner = New-Object System.Windows.Forms.Form
+  $Owner.TopMost = $true      # keeps each small window in front of the PowerShell window
+  $Gui = $true
+} catch { }
 
-function Done($msg) { Write-Host ''; Write-Host $msg; Write-Host ''; Read-Host 'Press Enter to close' | Out-Null; exit }
+function Say($msg) { Write-Host $msg; try { Add-Content -LiteralPath $LogFile -Value $msg } catch { } }
+
+function Popup($msg, $icon) {
+  if ($Gui) {
+    [void][System.Windows.Forms.MessageBox]::Show($Owner, $msg, $Title, 'OK', $icon)
+  } else { Read-Host 'Press Enter to close' | Out-Null }
+}
+
+function Ask($msg) {
+  if ($Gui) { return ([System.Windows.Forms.MessageBox]::Show($Owner, $msg, $Title, 'YesNo', 'Question') -eq 'Yes') }
+  return ((Read-Host "$msg (y/n)") -match '^[yY]')
+}
+
+function Finish($msg, $icon) { Say ''; Say $msg; Popup $msg $icon; exit }
 
 function AddOnsFrom($p) {
   # Accepts the World of Warcraft folder, its _forever_ folder, or the AddOns folder itself.
   if (-not $p) { return $null }
-  $p = $p.Trim().Trim('"')
-  if (-not (Test-Path -LiteralPath $p -PathType Container)) { return $null }
+  $p = ([string]$p).Trim().Trim('"').TrimEnd('\')
+  try { if (-not (Test-Path -LiteralPath $p -PathType Container)) { return $null } } catch { return $null }
   $leaf = Split-Path -Leaf $p
   if ($leaf -ieq 'AddOns') { return $p }
-  if ($leaf -ieq 'Interface') { return (Join-Path $p 'AddOns') }
-  if ($leaf -ieq '_forever_') { return (Join-Path $p 'Interface\AddOns') }
-  if (Test-Path -LiteralPath (Join-Path $p '_forever_') -PathType Container) { return (Join-Path $p '_forever_\Interface\AddOns') }
+  if ($leaf -ieq 'Interface') { return "$p\AddOns" }
+  if ($leaf -ieq '_forever_') { return "$p\Interface\AddOns" }
+  if (Test-Path -LiteralPath "$p\_forever_" -PathType Container) { return "$p\_forever_\Interface\AddOns" }
   return $null
 }
 
-Write-Host "$Name $Version installer"
-Write-Host ''
-if (Get-Process -Name 'Wow*' -ErrorAction SilentlyContinue) {
-  Write-Host 'World of Warcraft is running. Close the game first, then press Enter.'
-  Read-Host | Out-Null
+function PickFolder() {
+  if (-not $Gui) {
+    $typed = Read-Host 'Paste the World of Warcraft folder (the one with _forever_ inside), or press Enter to stop'
+    return $typed
+  }
+  $d = New-Object System.Windows.Forms.FolderBrowserDialog
+  $d.Description = 'Choose the World of Warcraft folder (the one with _forever_ inside), or its AddOns folder.'
+  $d.ShowNewFolderButton = $false
+  if ($d.ShowDialog($Owner) -eq 'OK') { return $d.SelectedPath }
+  return $null
 }
 
-$found = @()
-$tries = @($Standard)
-foreach ($d in (Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue)) {
-  $r = $d.Root
-  $tries += (Join-Path $r 'Program Files (x86)\World of Warcraft')
-  $tries += (Join-Path $r 'Program Files\World of Warcraft')
-  $tries += (Join-Path $r 'World of Warcraft')
-  $tries += (Join-Path $r 'Games\World of Warcraft')
-  $tries += (Join-Path $r 'Battle.net\World of Warcraft')
-}
-foreach ($t in $tries) {
-  $a = AddOnsFrom $t
-  if (-not $a -and $t -and (Split-Path -Leaf $t) -ieq 'AddOns') { $a = AddOnsFrom (Split-Path -Parent (Split-Path -Parent $t)) }
-  if ($a -and ($found -notcontains $a)) { $found += $a }
-}
-
-$target = $null
-if ($found.Count -eq 1) {
-  $target = $found[0]
-  Write-Host "Found the Forever AddOns folder: $target"
-  $ok = Read-Host 'Install there? (y/n)'
-  if ($ok -notmatch '^[yY]') { $target = $null }
-} elseif ($found.Count -gt 1) {
-  Write-Host 'Found more than one Forever AddOns folder:'
-  for ($i = 0; $i -lt $found.Count; $i++) { Write-Host ("  {0}. {1}" -f ($i + 1), $found[$i]) }
-  $pick = Read-Host 'Type the number to use (or press Enter to type a folder)'
-  if ($pick -match '^\d+$' -and [int]$pick -ge 1 -and [int]$pick -le $found.Count) { $target = $found[[int]$pick - 1] }
-}
-while (-not $target) {
-  Write-Host ''
-  Write-Host 'Paste the World of Warcraft folder (the one with _forever_ inside), or the AddOns folder.'
-  Write-Host 'To find it: Battle.net app, World of Warcraft, Forever, the gear next to Play, Show in Explorer.'
-  $typed = Read-Host 'Folder (or press Enter to stop)'
-  if (-not $typed) { Done 'Stopped. Nothing was changed.' }
-  $target = AddOnsFrom $typed
-  if (-not $target) { Write-Host "That isn't a World of Warcraft, _forever_ or AddOns folder." }
-}
-
-$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("ac_install_" + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $tmp | Out-Null
-$zip = Join-Path $tmp 'addon.zip'
+$tmp = $null
 try {
-  Write-Host ''
-  Write-Host "Downloading $Version ..."
+  Set-Content -LiteralPath $LogFile -Value "$Title  $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" -ErrorAction SilentlyContinue
+  Say $Title
+  Say "PowerShell $($PSVersionTable.PSVersion)"
+  if (Get-Process -Name 'Wow*' -ErrorAction SilentlyContinue) {
+    Popup 'World of Warcraft is running. Close the game, then press OK.' 'Warning'
+  }
+
+  $roots = @()
+  try {
+    $roots = [System.IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady } |
+      ForEach-Object { $_.RootDirectory.FullName.TrimEnd('\') }
+  } catch { $roots = @('C:') }
+  $tries = @($Standard)
+  foreach ($r in $roots) {
+    foreach ($sub in @('Program Files (x86)\World of Warcraft', 'Program Files\World of Warcraft', 'World of Warcraft',
+                       'Games\World of Warcraft', 'Battle.net\World of Warcraft', 'Blizzard\World of Warcraft')) {
+      $tries += "$r\$sub"
+    }
+  }
+  $found = @()
+  foreach ($t in $tries) {
+    $a = AddOnsFrom $t
+    if (-not $a -and $t -and (Split-Path -Leaf $t) -ieq 'AddOns') {
+      $forever = Split-Path -Parent (Split-Path -Parent $t)
+      if ($forever) { $a = AddOnsFrom $forever }
+    }
+    if ($a -and ($found -notcontains $a)) { $found += $a }
+  }
+  Say ("Looked in {0} places; found {1}." -f $tries.Count, $found.Count)
+
+  $target = $null
+  foreach ($f in $found) {
+    if (Ask "Install $Name $Version here?`n`n$f") { $target = $f; break }
+  }
+  while (-not $target) {
+    if (-not (Ask "Couldn't find the Forever AddOns folder by itself.`n`nChoose the World of Warcraft folder now? (Battle.net app: World of Warcraft, Forever, the gear next to Play, Show in Explorer.)")) {
+      Finish 'Stopped. Nothing was changed.' 'Information'
+    }
+    $picked = PickFolder
+    if (-not $picked) { Finish 'Stopped. Nothing was changed.' 'Information' }
+    $target = AddOnsFrom $picked
+    if (-not $target) { Popup "That isn't a World of Warcraft, _forever_ or AddOns folder:`n`n$picked" 'Warning' }
+  }
+  Say "Installing into $target"
+
+  $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("ac_install_" + [guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Path $tmp -ErrorAction Stop | Out-Null
+  $zip = Join-Path $tmp 'addon.zip'
+  Say "Downloading $Version ..."
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
   $ProgressPreference = 'SilentlyContinue'
-  Invoke-WebRequest -Uri $Url -OutFile $zip -UseBasicParsing
-  $got = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLower()
-  if ($got -ne $Sha256) { Done "The download didn't match the SHA-256 on the add-on page, so nothing was installed. Try again later." }
-  Write-Host 'SHA-256 matches the add-on page.'
+  Invoke-WebRequest -Uri $Url -OutFile $zip -UseBasicParsing -ErrorAction Stop
+  $got = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip -ErrorAction Stop).Hash.ToLower()
+  if ($got -ne $Sha256) { Finish "The download didn't match the SHA-256 on the add-on page, so nothing was installed. Try again later." 'Error' }
+  Say 'SHA-256 matches the add-on page.'
   $out = Join-Path $tmp 'unzipped'
-  Expand-Archive -LiteralPath $zip -DestinationPath $out
+  Expand-Archive -LiteralPath $zip -DestinationPath $out -ErrorAction Stop
   $src = Join-Path $out $Folder
-  if (-not (Test-Path -LiteralPath (Join-Path $src "$Folder.toc"))) { Done "The download doesn't hold the $Folder folder, so nothing was installed." }
-  if (-not (Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }
+  if (-not (Test-Path -LiteralPath (Join-Path $src "$Folder.toc"))) { Finish "The download doesn't hold the $Folder folder, so nothing was installed." 'Error' }
+  if (-not (Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force -ErrorAction Stop | Out-Null }
   $dest = Join-Path $target $Folder
+  $moved = ''
   if (Test-Path -LiteralPath $dest) {
     $old = Join-Path ([System.IO.Path]::GetTempPath()) ("{0}_before_{1}" -f $Folder, (Get-Date -Format 'yyyyMMdd_HHmmss'))
-    Move-Item -LiteralPath $dest -Destination $old
-    Write-Host "Moved the older copy aside to $old"
+    Move-Item -LiteralPath $dest -Destination $old -ErrorAction Stop
+    Say "Moved the older copy aside to $old"
+    $moved = "`n`nThe older copy was moved to $old"
   }
-  Move-Item -LiteralPath $src -Destination $dest
-  Done "Installed $Name $Version in $dest. Start the game, make sure it is ticked in AddOns on the character screen, and type /ac."
+  Move-Item -LiteralPath $src -Destination $dest -ErrorAction Stop
+  Finish "Installed $Name $Version in`n$dest$moved`n`nStart the game, make sure it is ticked in AddOns on the character screen, and type /ac." 'Information'
 } catch {
-  Done ("Something went wrong, so the install stopped: " + $_.Exception.Message)
+  Finish ("Something went wrong, so the install stopped:`n`n" + $_.Exception.Message + "`n`nWhat it did is in $LogFile") 'Error'
 } finally {
-  Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+  if ($tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 }
 """
 

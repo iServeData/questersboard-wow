@@ -25,8 +25,9 @@
       <ol>
         <li>Close the game.</li>
         <li>In Downloads, right-click <code>{{ win_script }}</code> and choose <strong>Run with PowerShell</strong>.</li>
-        <li>If Windows asks about running it, choose Open or Yes. Answer its questions in the blue window.</li>
+        <li>If Windows asks about running it, choose Open or Yes. It asks its questions in small windows and ends with one saying what it did.</li>
       </ol>
+      <p class="note">If no window appears, open PowerShell from the Start menu and paste this, then press Enter: <code class="addon-run">powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Downloads\{{ win_script }}"</code> It keeps a log in <code>%TEMP%\adventure_chronicler_install.log</code>.</p>
     </div>
     <div class="addon-script">
       <h3>Mac</h3>
