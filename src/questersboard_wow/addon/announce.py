@@ -47,6 +47,13 @@ def page_url(cfg: Config) -> str:
     return cfg["community"]["public_base_url"].rstrip("/") + cfg["web"]["member_path"].rstrip("/") + "/addon"
 
 
+def download_url(cfg: Config, version: str) -> str:
+    """[addon_page] download_url when it is the file for this version (a card queued for an older version
+    never links to a newer file); "" otherwise."""
+    ap = cfg["addon_page"]
+    return ap["download_url"] if ap["download_url"] and ap["version"].strip() == version else ""
+
+
 def due(cfg: Config, t: datetime | None = None) -> str:
     """The local date (ISO) whose daily check is due at t, or "" before today's check time."""
     an = cfg["addon_page"]["announce"]
@@ -114,7 +121,7 @@ def _md(v: str) -> str:
 
 def message(cfg: Config, version: str, since: str | None, releases: list[dict] | None) -> dict:
     """The Discord card, laid out like the Blizzard news cards: small heading line, heading, what changed,
-    the page's notice and download size, footer and an Add-on page button."""
+    the page's notice and download size, footer, and Download and Add-on page buttons."""
     ap = cfg["addon_page"]
     an = ap["announce"]
     name = ap["name"].strip()
@@ -155,13 +162,17 @@ def message(cfg: Config, version: str, since: str | None, releases: list[dict] |
     text_body = "\n".join(body)
     if len(text_body) > 3500:
         text_body = text_body[:3400].rsplit("\n", 1)[0] + "\nMore on the add-on page."
+    buttons = [{"type": 2, "style": 5, "label": "Add-on page", "url": url}]
+    dl = download_url(cfg, version)
+    if dl:      # the file itself, so members needn't open the site first (the page keeps the checksum and steps)
+        buttons.insert(0, {"type": 2, "style": 5, "label": f"Download {version}", "url": dl})
     foot = f"-# QuestersBoard · posted once per version · checked daily at {an['time']} {an['timezone']}"
     parts = [{"type": 10, "content": head},
              {"type": 14, "divider": True, "spacing": 1},
              {"type": 10, "content": text_body},
              {"type": 14, "divider": True, "spacing": 1},
              {"type": 10, "content": foot},
-             {"type": 1, "components": [{"type": 2, "style": 5, "label": "Add-on page", "url": url}]}]
+             {"type": 1, "components": buttons}]
     return {"flags": IS_COMPONENTS_V2, "components": [{"type": 17, "accent_color": COLOR, "components": parts}]}
 
 
@@ -180,4 +191,6 @@ def preview(s: Session | None, cfg: Config) -> str:
         note = f"{v} would be posted at the next daily check."
     card = message(cfg, v, last, read_changelog(ap["changelog_file"]))
     lines = [p["content"] for p in card["components"][0]["components"] if p["type"] == 10]
-    return note + "\n\n" + "\n\n".join(lines) + f"\n\n[Add-on page] {page_url(cfg)}"
+    dl = download_url(cfg, v)
+    return (note + "\n\n" + "\n\n".join(lines) + (f"\n\n[Download {v}] {dl}" if dl else "")
+            + f"\n\n[Add-on page] {page_url(cfg)}")
