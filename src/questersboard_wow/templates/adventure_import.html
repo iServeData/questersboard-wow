@@ -42,8 +42,8 @@
   </fieldset>
   {% if kind == "revision" %}
     <input type="hidden" name="update" value="1">
-    <p class="caveat">You imported an earlier copy of this session into <a href="{{ mp }}/chronicle/{{ ex.entry_id }}">{{ ex_title }}</a>. Saving replaces that log with this one. Your story text isn't changed.</p>
-    <div class="btns"><button class="btn" type="submit">Update the log</button></div>
+    <p class="caveat">You imported an earlier copy of this recording into <a href="{{ mp }}/chronicle/{{ ex.entry_id }}">{{ ex_title }}</a>. {{ fresh.already }} entr{{ "y is" if fresh.already == 1 else "ies are" }} already there and {{ fresh.count }} {{ "is" if fresh.count == 1 else "are" }} new{% if fresh.edited %}, and {{ fresh.edited|length }} note{{ "" if fresh.edited|length == 1 else "s" }} you edited in the game will be updated{% endif %}. Only the new entries are added; nothing already there is doubled or taken away, even if you deleted it in the game since. Your story text isn't changed.</p>
+    <div class="btns"><button class="btn" type="submit"{% if not fresh.count and not fresh.edited %} disabled{% endif %}>{% if fresh.count %}Add the {{ fresh.count }} new entr{{ "y" if fresh.count == 1 else "ies" }}{% elif fresh.edited %}Update the edited notes{% else %}Nothing new to add{% endif %}</button></div>
   {% else %}
   <fieldset><legend>Where should it go?</legend>
     {% if stories_newest_first %}<label><input type="radio" name="target" value="story"{% if target_entry %} checked{% endif %}> Beside a story I'm writing</label>

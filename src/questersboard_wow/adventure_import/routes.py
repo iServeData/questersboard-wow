@@ -17,6 +17,7 @@ PAGE = "packs/wow/adventure_import.html"
 
 LOG_NOTICES = {"added": "Log added. It's beside your story; only you can see it.",
                "updated": "Log updated from the newer export. Your story text wasn't changed.",
+               "nothing_new": "That export had nothing this log didn't already have, so nothing changed.",
                "same": "You'd already imported exactly this log, so nothing changed.",
                "removed": "Log removed."}
 
@@ -26,25 +27,38 @@ def member_tz(s, w, a) -> str:
     return (m.timezone if m and m.timezone else None) or w.cfg["community"]["default_timezone"]
 
 
+def _notice(request: Request) -> str:
+    q = request.query_params
+    n = q.get("n", "")
+    if q.get("log") == "updated" and n.isdigit():
+        k = int(n)
+        return (f"{k} new entr{'y' if k == 1 else 'ies'} added to the log. Nothing already there was changed "
+                "except notes you edited in the game. Your story text wasn't changed.")
+    return LOG_NOTICES.get(q.get("log", ""), "")
+
+
 def editor_context(request: Request, s, a, e, ev) -> dict:
-    """The story editor's Adventure log panel: only for the story's writers, and only while imports are on."""
+    """The story editor's Adventure logs panel: only for the story's writers, and only while imports are on.
+    2.23.0: a story can have several logs from one writer, each with its own card; Draft uses them all."""
     w = request.app.state.web
     if not (ai_domain.enabled(w.cfg) and chronicle.is_writer(s, a, e)):
         return {}
-    imp = ai_domain.for_entry(s, e.id, a.member_id)
+    logs = ai_domain.logs_for(s, e.id, a.member_id)
     atz = member_tz(s, w, a)
-    alog = {"alog_on": True, "alog_notice": LOG_NOTICES.get(request.query_params.get("log", ""), "")}
-    if imp is not None:
-        alog.update(alog=imp, alog_rows=ai_domain.rows(w.cfg, imp.log, atz),
-                    alog_sum=ai_domain.summary(w.cfg, imp.log, atz),
-                    alog_overlap=ai_domain.overlap_note(imp, ev, atz),
-                    alog_draft=ai_draft.draft(imp.log, atz, w.cfg["chronicle"].get("max_body_chars", 8000)))
+    alog = {"alog_on": True, "alog_notice": _notice(request), "alog_max": ai_domain.MAX_LOGS, "alog_logs": []}
+    for imp in logs:
+        alog["alog_logs"].append({"imp": imp, "rows": ai_domain.rows(w.cfg, imp.log, atz),
+                                  "sum": ai_domain.summary(w.cfg, imp.log, atz),
+                                  "overlap": ai_domain.overlap_note(imp, ev, atz)})
+    if logs:
+        alog.update(alog=logs[0], alog_draft=ai_draft.draft(ai_domain.combined(logs), atz,
+                                                            w.cfg["chronicle"].get("max_body_chars", 8000)))
     return alog
 
 
-def remove_log(s, w, a, entry_id: int) -> str:
-    """The editor's Remove the log button."""
-    ai_domain.remove(s, w.cfg, a, entry_id)
+def remove_log(s, w, a, entry_id: int, form=None) -> str:
+    """A log card's Remove button (the form names which log)."""
+    ai_domain.remove(s, w.cfg, a, entry_id, str((form or {}).get("log") or ""))
     return f"/chronicle/{entry_id}?log=removed"
 
 
@@ -109,8 +123,9 @@ def router(cfg: Config) -> APIRouter:
             if step == "save" and kind == "duplicate":
                 return _redirect(f"{mp}/chronicle/{ex.entry_id}?log=same")
             if step == "save" and kind == "revision" and form.get("update") == "1":
-                imp = ai_domain.update(s, w.cfg, a, p, keep)
-                return _redirect(f"{mp}/chronicle/{imp.entry_id}?log=updated")
+                imp, n = ai_domain.update(s, w.cfg, a, p, keep)
+                return _redirect(f"{mp}/chronicle/{imp.entry_id}?log=updated&n={n}" if n
+                                 else f"{mp}/chronicle/{imp.entry_id}?log=nothing_new")
             if step == "save" and kind == "new":
                 tz = member_tz(s, w, a)
                 if form.get("target") == "story":
@@ -146,6 +161,8 @@ def router(cfg: Config) -> APIRouter:
                 solo_ok=solo_ok, solo_why=solo_why, chars=ctx["chars"], kinds=solo.ACTIVITY_LABELS,
                 left=ctx["left"], named_default=ctx["named_default"], suggested=ai_domain.suggest_activity(p),
                 day=ai_domain.local_day(p, tz).isoformat(),
-                log_rows=ai_domain.rows(w.cfg, p.doc, tz)))
+                log_rows=ai_domain.rows(w.cfg, p.doc, tz),
+                fresh=ai_domain.new_entries(ex, p, ex.kept_categories or ai_domain.CATEGORY_KEYS)
+                if kind == "revision" else None))
 
     return r

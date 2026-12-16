@@ -22,27 +22,27 @@ def router(cfg: Config) -> APIRouter:
     r = APIRouter()
     mp = cfg["web"]["member_path"].rstrip("/")
 
-    def _lookup_log(s, w, a, entry_id: int):
+    def _lookup_log(s, w, a, entry_id: int, log: str = ""):
         """The writer's own imported log for this story, or NotFound (never another member's)."""
         if not (adventure_import.enabled(w.cfg) and lookup.enabled(w.cfg)):
             raise NotFound("Look up isn't turned on.")
         e = chronicle.get(s, entry_id)
         if not chronicle.is_writer(s, a, e):
             raise NotFound("No log here.")
-        imp = adventure_import.for_entry(s, e.id, a.member_id)
+        imp = adventure_import.for_entry(s, e.id, a.member_id, log)
         if imp is None:
             raise NotFound("No log here.")
         return e, imp
 
     @r.get(mp + "/chronicle/{entry_id}/log_lookup")
-    def chronicle_log_lookup(request: Request, entry_id: int, seq: int = -1):
+    def chronicle_log_lookup(request: Request, entry_id: int, seq: int = -1, log: str = ""):
         """Blizzard's quest and item details for one row of the writer's Adventure log, as an HTML part
         for the details window. Only IDs the stored log holds are looked up (the query names a row,
         never an ID), so this can't be used to ask Blizzard about anything else."""
         sess, a = session_or_login(request, bucket="m")
         w = W(request)
         with w.db.tx() as s:
-            e, imp = _lookup_log(s, w, a, entry_id)
+            e, imp = _lookup_log(s, w, a, entry_id, log)
             o = lookup.find_observation(imp.log, seq)
             if o is None:
                 raise NotFound("That row isn't in this log.")
@@ -57,7 +57,8 @@ def router(cfg: Config) -> APIRouter:
         w = W(request)
         with w.db.tx() as s:
             e, imp = _lookup_log(s, w, a, entry_id)
-            if item_id not in lookup.item_ids_in(imp.log):
+            if not any(item_id in lookup.item_ids_in(i.log)
+                       for i in adventure_import.logs_for(s, e.id, a.member_id)):
                 raise NotFound("Icon not found.")
             url = str(lookup.icon_url(s, w.bz, w.cfg, item_id) or "")
         hosts = set(w.cfg["blizzard"].get("render_image_hosts", ["render.worldofwarcraft.com"]))

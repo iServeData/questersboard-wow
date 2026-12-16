@@ -29,7 +29,8 @@ SLOT_TEMPLATES = {
 PAGES = {
     # 2026-12-08: Completed quests and Compare (the completed list follows Progress sharing; zones are cached game data)
     # 2026-12-11: Draft from my log (fills empty story boxes from the writer's own log, in the browser, until Save)
-    "privacy": ("2026-12-11", "65f43d1a59aefd915b61289b8683bac3319af94117c28148021395775afaf6cd"),
+    # 2026-12-15: several logs per story, re-imports add only new entries, Draft puts your notes in The story
+    "privacy": ("2026-12-15", "037d084b3181b83b976afc5d20dfb86cb6262cff78ee17b49f97e178ddcc579d"),
     "terms": ("2026-11-16", "f372a7ace1a830d05f9d4050da6580ff4c5f2f82a41cac69744040c17efee2f6"),
 }
 

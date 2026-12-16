@@ -3,7 +3,8 @@
 Only on request (the Draft from my log button beside the story editor). The page carries the draft and the
 browser puts it in the empty boxes; nothing is saved until the writer presses Save, and Undo empties what it
 filled. No AI and nothing leaves the server: the text is built here, from what the log recorded, with no
-guessing. It never fills The story, the Outcome, attendance, clears, achievements or XP.
+guessing. It never fills the Outcome, attendance, clears, achievements or XP. Into The story it puts only the
+writer's own notes (2.23.0), and only when asked.
 
 The boxes it can fill (the editor's field names):
   attempted  The plan: the quests already in the log when recording started.
@@ -12,6 +13,8 @@ The boxes it can fill (the editor's field names):
   moments    Best moments: quests turned in, bosses defeated, battlegrounds won, items received and bookmarks,
              with 24-hour times in the writer's time zone; anything the log was less sure of keeps its
              word ("probably", "uncertain").
+  body       The story: the writer's own notes, oldest first, with their times or without (2.23.0).
+With several logs on a story, the draft is made from them all together (domain.combined).
 """
 
 from __future__ import annotations
@@ -93,7 +96,9 @@ def happened(log: dict) -> str:
     parts = []
     zones = _distinct(o["data"].get("zone") or o["data"].get("map") for o in obs if o["type"] == "zone.enter")
     length = ""
-    if isinstance(s_.get("started_at"), int) and isinstance(s_.get("ended_at"), int):
+    if isinstance(s_.get("recorded_seconds"), int):       # several logs: their own lengths added up
+        length = "Recorded " + _hours(s_["recorded_seconds"])
+    elif isinstance(s_.get("started_at"), int) and isinstance(s_.get("ended_at"), int):
         length = "Recorded " + _hours(s_["ended_at"] - s_["started_at"])
     if length and zones:
         parts.append(f"{length} in {_names(zones)}.")
@@ -172,9 +177,26 @@ def moments(log: dict, tz: str) -> str:
     return "\n".join(out)
 
 
+def notes(log: dict, tz: str, times: bool = True) -> str:
+    """The writer's own notes, oldest first, for The story (2.23.0). Their words, so nothing is guessed;
+    each starts with its 24-hour time unless ``times`` is off. Bookmarks stay in Best moments."""
+    tzinfo = zone(tz)
+    out = []
+    mine = [n for n in log.get("notes") or [] if n.get("kind") == "note" and (n.get("text") or "").strip()]
+    for n in sorted(mine, key=lambda n: (n["t"], n.get("id", 0))):
+        text = n["text"].strip()
+        if times:
+            when = datetime.fromtimestamp(n["t"], timezone.utc).astimezone(tzinfo).strftime("%H:%M")
+            text = f"{when}  {text}"
+        out.append(text)
+    return "\n\n".join(out)
+
+
 def draft(log: dict, tz: str, max_chars: int = 8000) -> dict:
-    """{"attempted": ..., "happened": ..., "moments": ...}; a box with nothing to say is ""."""
+    """{"attempted", "happened", "moments", "body", "body_plain"}; a box with nothing to say is "".
+    body is the writer's notes with their times, body_plain the same without."""
     if not log:
-        return {k: "" for k in FIELDS}
+        return {k: "" for k in FIELDS + ("body", "body_plain")}
     return {"attempted": _cut(plan(log), max_chars), "happened": _cut(happened(log), max_chars),
-            "moments": _cut(moments(log, tz), max_chars)}
+            "moments": _cut(moments(log, tz), max_chars), "body": _cut(notes(log, tz), max_chars),
+            "body_plain": _cut(notes(log, tz, times=False), max_chars)}

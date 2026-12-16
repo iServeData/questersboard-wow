@@ -556,11 +556,24 @@ def existing(s: Session, member_id: int, session_id: str) -> AdventureImport | N
                                                   AdventureImport.session_id == session_id))
 
 
-def for_entry(s: Session, entry_id: int, member_id: int | None) -> AdventureImport | None:
+MAX_LOGS = 10   # 2.23.0: logs one writer can keep beside one story
+
+
+def logs_for(s: Session, entry_id: int, member_id: int | None) -> list[AdventureImport]:
+    """This writer's logs beside one story, oldest recording first (2.23.0: a story can have several)."""
     if not member_id:
-        return None
-    return s.scalar(select(AdventureImport).where(AdventureImport.entry_id == entry_id,
-                                                  AdventureImport.member_id == member_id))
+        return []
+    return list(s.scalars(select(AdventureImport).where(AdventureImport.entry_id == entry_id,
+                                                        AdventureImport.member_id == member_id)
+                          .order_by(AdventureImport.started_at, AdventureImport.id)))
+
+
+def for_entry(s: Session, entry_id: int, member_id: int | None, log: str = "") -> AdventureImport | None:
+    """One of this writer's logs on the story: the one whose public id is ``log``, else the first."""
+    logs = logs_for(s, entry_id, member_id)
+    if log:
+        return next((i for i in logs if str(i.public_id) == str(log)), None)
+    return logs[0] if logs else None
 
 
 def writable_stories(s: Session, actor: Actor) -> list[tuple[ChronicleEntry, Event]]:
@@ -612,10 +625,14 @@ def attach(s: Session, cfg: Config, actor: Actor, p: Parsed, keep, entry_id: int
     kind, ex = classify(s, actor, p)
     if ex is not None:
         raise Invalid("You've already imported this session. Open that story to update its log.")
-    if for_entry(s, e.id, actor.member_id) is not None:
-        raise Invalid("This story already has a log from you. Remove it in the story editor first.")
+    others = logs_for(s, e.id, actor.member_id)
+    if len(others) >= MAX_LOGS:
+        raise Invalid(f"A story can have up to {MAX_LOGS} logs from you. Remove one in the story editor first.")
     imp = AdventureImport(member_id=actor.member_id, entry_id=e.id, session_id=p.session_id)
     _fill(imp, p, keep)
+    if others:                      # 2.23.0: what another log on this story already has isn't added twice
+        imp.log = without_known(imp.log, others)
+        imp.counts = counts_for(imp.log["observations"], imp.log["notes"])
     s.add(imp)
     s.flush()
     audit.record(s, actor, "chronicle.log_import", "chronicle", e.id, observations=len(imp.log["observations"]))
@@ -640,28 +657,102 @@ def start_solo(s: Session, cfg: Config, actor: Actor, p: Parsed, keep, character
     return e
 
 
-def update(s: Session, cfg: Config, actor: Actor, p: Parsed, keep) -> AdventureImport:
-    """Replace the log of an already-imported session with this newer export (same story, no new slot)."""
+def _obs_key(o: dict) -> tuple:
+    """The same observation in two recordings (a recording merged in the add-on): time, type and what it's about."""
+    return ("o", o.get("t"), o.get("type"), json.dumps(o.get("data") or {}, sort_keys=True))
+
+
+def _note_key(n: dict) -> tuple:
+    return ("n", n.get("t"), n.get("kind"), n.get("text"))
+
+
+def without_known(log: dict, others: list[AdventureImport]) -> dict:
+    """``log`` without the observations and notes another log on the story already holds."""
+    seen = set()
+    for o in others:
+        seen.update(_obs_key(x) for x in (o.log or {}).get("observations") or [])
+        seen.update(_note_key(x) for x in (o.log or {}).get("notes") or [])
+    return {**log, "observations": [x for x in log["observations"] if _obs_key(x) not in seen],
+            "notes": [x for x in log["notes"] if _note_key(x) not in seen]}
+
+
+def new_entries(ex: AdventureImport, p: Parsed, keep) -> dict:
+    """What importing a newer export of an imported recording adds (2.23.0): observations the stored log
+    doesn't have (by the add-on's number for them), new notes, and notes edited in the game since."""
+    log = keep_only(p, keep)
+    old = ex.log or {}
+    have = {o.get("seq") for o in old.get("observations") or []}
+    notes = {n.get("id"): n for n in old.get("notes") or []}
+    obs = [o for o in log["observations"] if o.get("seq") not in have]
+    added = [n for n in log["notes"] if n.get("id") not in notes]
+    edited = [n for n in log["notes"] if n.get("id") in notes and n.get("text") != notes[n["id"]].get("text")]
+    return {"observations": obs, "notes": added, "edited": edited,
+            "already": len(have) + len(notes), "count": len(obs) + len(added)}
+
+
+def update(s: Session, cfg: Config, actor: Actor, p: Parsed, keep) -> tuple[AdventureImport, int]:
+    """Add what's new in a newer export of an imported recording to its log (same story, no new slot).
+    2.23.0: nothing already there is added twice or taken away; a note edited in the game is updated.
+    Returns the log and how many entries were added or changed."""
     _require_enabled(cfg, actor)
     actor = ensure_member(s, actor)
     ex = existing(s, actor.member_id, p.session_id)
     if ex is None:
         raise NotFound("There's no earlier import of this session to update.")
     s.execute(select(AdventureImport.id).where(AdventureImport.id == ex.id).with_for_update())
-    _fill(ex, p, keep)
-    audit.record(s, actor, "chronicle.log_update", "chronicle", ex.entry_id)
-    return ex
+    got = new_entries(ex, p, keep)
+    old = dict(ex.log or {})
+    fresh = keep_only(p, keep)
+    edited = {n["id"]: n for n in got["edited"]}
+    notes = [edited.get(n.get("id"), n) for n in old.get("notes") or []] + got["notes"]
+    obs = sorted((old.get("observations") or []) + got["observations"], key=lambda o: (o["t"], o.get("seq", 0)))
+    log = {**fresh, "observations": obs, "notes": sorted(notes, key=lambda n: (n["t"], n.get("id", 0)))}
+    others = [i for i in logs_for(s, ex.entry_id, actor.member_id) if i.id != ex.id]
+    if others:
+        log = without_known(log, others)
+    kept = [k for k in CATEGORY_KEYS if k in set(ex.kept_categories or ()) | set(keep or ())]
+    ex.body_sha256, ex.crc32, ex.schema_version = p.body_sha256, p.crc32, p.doc["schema_version"]
+    ex.recorder_version = p.doc["recorder_version"][:40]
+    ex.started_at, ex.ended_at = _utc(p.session["started_at"]), _utc(p.session["ended_at"])
+    ex.kept_categories, ex.log = kept, log
+    ex.counts = counts_for(log["observations"], log["notes"])
+    ex.updated_at = now()
+    n = got["count"] + len(got["edited"])
+    audit.record(s, actor, "chronicle.log_update", "chronicle", ex.entry_id, added=got["count"],
+                 edited=len(got["edited"]))
+    return ex, n
 
 
-def remove(s: Session, cfg: Config, actor: Actor, entry_id: int) -> None:
+def remove(s: Session, cfg: Config, actor: Actor, entry_id: int, log: str = "") -> None:
     require_member(cfg, actor)
     actor = ensure_member(s, actor)
-    imp = for_entry(s, int(entry_id), actor.member_id)
+    imp = for_entry(s, int(entry_id), actor.member_id, log)
     if imp is None:
         raise NotFound("This story has no log from you.")
     s.delete(imp)
     s.flush()
     audit.record(s, actor, "chronicle.log_remove", "chronicle", entry_id)
+
+
+def combined(logs: list[AdventureImport]) -> dict:
+    """Every log on a story as one, for Draft from my logs: entries in time order, and how long they
+    recorded in all (each recording's own length, so the time between them isn't counted)."""
+    if not logs:
+        return {}
+    if len(logs) == 1:
+        return logs[0].log
+    obs, notes, secs = [], [], 0
+    for i in logs:
+        lg = i.log or {}
+        obs += lg.get("observations") or []
+        notes += lg.get("notes") or []
+        ss = lg.get("session") or {}
+        if isinstance(ss.get("started_at"), int) and isinstance(ss.get("ended_at"), int):
+            secs += max(0, ss["ended_at"] - ss["started_at"])
+    first = logs[0].log or {}
+    return {**first, "observations": sorted(obs, key=lambda o: (o["t"], o.get("seq", 0))),
+            "notes": sorted(notes, key=lambda n: (n["t"], n.get("id", 0))),
+            "session": {**(first.get("session") or {}), "recorded_seconds": secs}}
 
 
 def erase_member(s: Session, member_id: int) -> int:
