@@ -1624,14 +1624,28 @@ def craftable_items(rows: list[RosterRow], f: dict) -> tuple[list[dict], int, st
     return have + empty, total, key, desc
 
 
-def item_options(rows: list[RosterRow]) -> dict:
-    """Choices for the Craftable items filters: professions, slots ({key: name}) and qualities seen."""
-    recipes = [x for r in rows for x in r.recipes]
-    slots = {x["r"]["slot"]: x["r"].get("slot_name") or x["r"]["slot"].replace("_", " ").title()
-             for x in recipes if x["r"].get("slot")}
-    quals = {x["r"].get("quality") for x in recipes} & set(QUALITY_ORDER)
-    return {"profession": sorted({x["prof"] for x in recipes}),
-            "slot": slots, "quality": [q for q in QUALITY_ORDER if q in quals]}
+def _slot_name(r: dict) -> str:
+    return r.get("slot_name") or r["slot"].replace("_", " ").title()
+
+
+def item_options(rows: list[RosterRow], fi: dict | None = None) -> dict:
+    """Choices for the Craftable items filters: professions, slots ({key: name}) and qualities seen.
+    With the filters (fi), each list holds only what still matches the other choices (2.27.2: its own
+    choice is left out while narrowing it, so another can be picked straight away), and a picked value
+    stays listed even when nothing matches it any more."""
+    fi = fi or {}
+
+    def cards(skip):
+        if not fi:
+            return [{"prof": x["prof"], "r": x["r"]} for r in rows for x in r.recipes]
+        return craftable_items(rows, {k: v for k, v in fi.items() if k != skip})[0]
+    profs = {c["prof"] for c in cards("item_prof")} | ({fi["item_prof"]} if fi.get("item_prof") else set())
+    slots = {c["r"]["slot"]: _slot_name(c["r"]) for c in cards("slot") if c["r"].get("slot")}
+    if fi.get("slot") and fi["slot"] not in slots:
+        known = [x["r"] for r in rows for x in r.recipes if x["r"].get("slot") == fi["slot"]]
+        slots[fi["slot"]] = _slot_name(known[0]) if known else fi["slot"].replace("_", " ").title()
+    quals = {c["r"].get("quality") for c in cards("quality")} | {fi.get("quality")}
+    return {"profession": sorted(profs), "slot": slots, "quality": [q for q in QUALITY_ORDER if q in quals]}
 
 
 def recipe_filter_options(professions: list) -> dict:
@@ -1655,14 +1669,27 @@ def _crafter_counts(rows: list[RosterRow]) -> dict[str, int]:
     return out
 
 
-def filter_options(rows: list[RosterRow]) -> dict:
-    return {"class": sorted({r.ch.class_key for r in rows}),
-            "role": sorted({x for r in rows for x in (r.ch.eligible_roles or [])}),
-            "spec": sorted({r.spec for r in rows if r.spec}),
-            "profession": sorted({p for r in rows for p in r.professions}),
-            "craft": sorted({x["name"] for r in rows for x in r.recipes}, key=str.casefold),
-            "craft_counts": _crafter_counts(rows),
-            "edition": sorted({r.ch.edition for r in rows})}
+def filter_options(rows: list[RosterRow], f: dict | None = None) -> dict:
+    """Choices for the Shared characters filters. With the filters (f), each list holds only what the
+    characters matching the other choices have (2.27.2: its own choice is left out while narrowing it), and
+    a picked value stays listed even when nothing matches it any more."""
+    f = f or {}
+
+    def base(skip):
+        return filter_rows(rows, {k: v for k, v in f.items() if k != skip}) if f else rows
+
+    def keep(key, got):
+        return got | ({f[key]} if f.get(key) else set())
+    crafters = base("craft")
+    if f.get("profession"):                      # the suggestions: only that profession's recipes
+        crafters = [replace(r, recipes=[x for x in r.recipes if x["prof"] == f["profession"]]) for r in crafters]
+    return {"class": sorted(keep("class", {r.ch.class_key for r in base("class")})),
+            "role": sorted(keep("role", {x for r in base("role") for x in (r.ch.eligible_roles or [])})),
+            "spec": sorted(keep("spec", {r.spec for r in base("spec") if r.spec})),
+            "profession": sorted(keep("profession", {p for r in base("profession") for p in r.professions})),
+            "craft": sorted({x["name"] for r in crafters for x in r.recipes}, key=str.casefold),
+            "craft_counts": _crafter_counts(crafters),
+            "edition": sorted(keep("edition", {r.ch.edition for r in base("edition")}))}
 
 
 def my_guild_links(s: Session, member_id: int) -> list[dict]:
