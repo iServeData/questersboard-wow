@@ -462,7 +462,35 @@ def _resolve_icons(s: Session, cfg: Config, bz, ed, region: str, data: dict) -> 
             row["icon"] = seen[key]
 
 
-RECIPE_DATA_VERSION = 2      # 2: reagents and how many it makes; older stored recipes are looked up again
+RECIPE_DATA_VERSION = 3      # 2: reagents and how many it makes; 3: required level, item level and slot
+#                              (for the craft filters). Older stored recipes are looked up again.
+
+# Item qualities, lowest first, for "Uncommon or better" (Blizzard's quality types, lower case).
+QUALITY_ORDER = ("poor", "common", "uncommon", "rare", "epic", "legendary", "artifact", "heirloom")
+
+
+ITEM_FACT_KEYS = ("rl", "il", "slot", "slot_name", "sub_name")
+
+
+def _item_facts(item: dict) -> dict:
+    """The numbers and slot Blizzard gives for an item, for filtering: rl (required level), il (item
+    level), slot (the inventory type key, e.g. FEET), slot_name and sub_name ("Feet", "Leather").
+    Only what Blizzard sent; a required level of 0 (none needed) is left out."""
+    out: dict = {}
+    pv = item.get("preview_item") if isinstance(item.get("preview_item"), dict) else {}
+    for k, src in (("rl", "required_level"), ("il", "level")):
+        v = item.get(src)
+        if isinstance(v, int) and not isinstance(v, bool) and 0 < v < 1000:
+            out[k] = v
+    inv = next((x["inventory_type"] for x in (item, pv) if isinstance(x.get("inventory_type"), dict)), {})
+    if isinstance(inv.get("type"), str) and inv["type"].strip():
+        out["slot"] = inv["type"].strip().upper()[:32]
+        if _label(inv):
+            out["slot_name"] = _label(inv)[:40]
+    sub = next((x["item_subclass"] for x in (item, pv) if isinstance(x.get("item_subclass"), dict)), {})
+    if _label(sub):
+        out["sub_name"] = _label(sub)[:40]
+    return out
 
 
 def _reagents(recipe: dict) -> str:
@@ -530,6 +558,7 @@ def _recipe_item(s: Session, bz, region: str, sns: str, hours: float, rid: int, 
             if isinstance(item.get("quality"), dict) else ""
         if _label(item) and _label(item).lower() != name.lower():
             out["makes"] = _label(item)[:120]
+        out.update(_item_facts(item))
         tip = _tooltip(item.get("preview_item") if isinstance(item.get("preview_item"), dict) else item)
         if tip:
             out["tip"] = tip
@@ -578,7 +607,7 @@ def _resolve_recipes(s: Session, cfg: Config, bz, ed, region: str, data: dict, b
         for r in p.get("recipes") or [] if isinstance(p, dict) else []:
             if isinstance(r, dict) and isinstance(r.get("id"), int) and (r.get("icon") or r.get("tip") or r.get("seen")):
                 known[r["id"]] = {k: r[k] for k in ("item_id", "quality", "makes", "tip", "icon", "seen",
-                                                    "reagents", "qty", "rv") if k in r}
+                                                    "reagents", "qty", "rv") + ITEM_FACT_KEYS if k in r}
     budget = int(bzc.get("recipe_lookups", 80))
     hours = bzc.get("cache_hours_static", 168)
     stamp = now().date().isoformat()
@@ -622,12 +651,25 @@ def recipes_missing(groups: dict | None) -> int:
     return n
 
 
+def recipes_to_refresh(groups: dict | None) -> int:
+    """Recipes still missing (recipes_missing) plus ones stored before RECIPE_DATA_VERSION, which the
+    background job looks up again so older characters get the newer details without a refresh."""
+    stamp = now().date().isoformat()
+    old = 0
+    for p in (groups or {}).get("professions") or []:
+        for r in (p.get("recipes") or []) if isinstance(p, dict) else []:
+            if (isinstance(r, dict) and (r.get("icon") or r.get("tip")) and r.get("rv", 1) < RECIPE_DATA_VERSION
+                    and r.get("seen", "") < stamp):
+                old += 1
+    return recipes_missing(groups) + old
+
+
 def ask_for_recipes(s: Session, cfg: Config, prof: CharacterProfile | None) -> bool:
     """Queue the rest of a character's recipe lookups when an import's [blizzard] recipe_lookups ran out.
     True when queued."""
     bzc = cfg["blizzard"]
     if (prof is None or not bzc.get("enabled") or not bzc.get("detail_icons", True)
-            or not bzc.get("recipe_lookups", 80) or not recipes_missing(prof.groups)):
+            or not bzc.get("recipe_lookups", 80) or not recipes_to_refresh(prof.groups)):
         return False
     from questersboard.domain import outbox
     outbox.enqueue(s, RECIPES_JOB, str(prof.character_id), {"character_id": prof.character_id})
@@ -639,7 +681,7 @@ def fill_recipes(s: Session, cfg: Config, bz, character_id: int) -> int:
     the cached Blizzard client, keeping what is already known. Returns how many are still missing."""
     import copy
     prof = s.get(CharacterProfile, character_id, with_for_update=True)
-    if prof is None or not cfg["blizzard"].get("enabled") or not recipes_missing(prof.groups):
+    if prof is None or not cfg["blizzard"].get("enabled") or not recipes_to_refresh(prof.groups):
         return 0
     ed = cfg.edition(prof.edition)
     data = copy.deepcopy(prof.groups or {})
@@ -649,7 +691,7 @@ def fill_recipes(s: Session, cfg: Config, bz, character_id: int) -> int:
     _resolve_recipes(s, cfg, bz, ed, prof.region, data, prof.groups, offered)
     prof.groups = data
     s.flush()
-    return recipes_missing(data)
+    return recipes_to_refresh(data)
 
 
 def _static_page(s: Session, bz, region: str, ref, sns: str, hours: float) -> dict:
@@ -1434,7 +1476,8 @@ def shared_with_members(s: Session, cfg: Config, actor: Actor) -> list[RosterRow
 
 
 def filter_rows(rows: list[RosterRow], f: dict) -> list[RosterRow]:
-    """Filters from the query string: class, role, spec, profession, min_level, min_ilvl, edition, and
+    """Filters from the query string: class, role, spec, profession, min_level, max_level, min_ilvl,
+    max_ilvl, edition, and
     craft (part of a recipe name; only recipes in Professions shared with this viewer count)."""
     def num(k):
         try:
@@ -1455,7 +1498,11 @@ def filter_rows(rows: list[RosterRow], f: dict) -> list[RosterRow]:
             continue
         if num("min_level") and (r.ch.level or 0) < num("min_level"):
             continue
+        if num("max_level") and (not r.ch.level or r.ch.level > num("max_level")):
+            continue
         if num("min_ilvl") and (r.item_level or 0) < num("min_ilvl"):
+            continue
+        if num("max_ilvl") and (not r.item_level or r.item_level > num("max_ilvl")):
             continue
         q = craft_query(f.get("craft")).casefold()
         if q:
@@ -1488,6 +1535,102 @@ def craft_items(rows: list[RosterRow], limit: int) -> tuple[list[dict], int]:
     for c in cards:
         c["count"] = len(c.pop("who"))
     return cards[:max(limit, 0)], len(cards)
+
+
+ITEM_FILTERS = ("item_prof", "item", "slot", "quality", "min_req", "max_req", "isort")
+# Craftable items columns that can be sorted: key -> (label, value). Empty values always sort last.
+ITEM_SORTS = {
+    "name": ("Item", lambda c: c["name"].casefold()),
+    "prof": ("Profession", lambda c: c["prof"].casefold()),
+    "slot": ("Slot", lambda c: (c["r"].get("slot_name") or "").casefold()),
+    "req": ("Required level", lambda c: c["r"].get("rl")),
+    "ilvl": ("Item level", lambda c: c["r"].get("il")),
+    "who": ("Who can craft", lambda c: len(c["who"])),
+}
+
+
+def _quality_rank(q) -> int:
+    return QUALITY_ORDER.index(q) if q in QUALITY_ORDER else 1          # no quality: common
+
+
+def craftable_items(rows: list[RosterRow], f: dict) -> tuple[list[dict], int, str, bool]:
+    """The Craftable items view: every item the listed characters can make (only recipes in Professions
+    shared with this viewer), one entry per item (by Blizzard's item id, else by recipe name) with who can
+    make it, filtered by f (item_prof, item: part of the name, slot: Blizzard's inventory type key,
+    quality: that quality or better, min_req/max_req: required level; items Blizzard gives no required
+    level for are left out while either is set) and sorted by isort ("req" or "req:desc").
+    Returns (items, how many before filtering, sort key, descending)."""
+    def num(k):
+        try:
+            return int(f.get(k) or 0)
+        except ValueError:
+            return 0
+    seen: dict = {}
+    for row in rows:
+        for x in row.recipes:
+            r = x["r"]
+            key = ("item", r["item_id"]) if isinstance(r.get("item_id"), int) else ("name", x["name"].casefold())
+            card = seen.get(key)
+            if card is None:
+                card = seen[key] = {"name": x["name"], "prof": x["prof"], "ref": x["ref"], "r": r,
+                                    "cid": row.ch.id, "prof_row": row.prof, "who": {}}
+            elif r.get("icon") and not card["r"].get("icon"):
+                card.update(ref=x["ref"], r=r, cid=row.ch.id, prof_row=row.prof)
+            card["who"][row.ch.id] = row.ch.name
+    items = list(seen.values())
+    total = len(items)
+    q = craft_query(f.get("item")).casefold()
+    lo, hi = num("min_req"), num("max_req")
+    qmin = _quality_rank(f["quality"]) if f.get("quality") in QUALITY_ORDER else None
+    out = []
+    for c in items:
+        r = c["r"]
+        if f.get("item_prof") and c["prof"] != f["item_prof"]:
+            continue
+        if q and q not in c["name"].casefold():
+            continue
+        if f.get("slot") and r.get("slot") != f["slot"]:
+            continue
+        if qmin is not None and _quality_rank(r.get("quality")) < qmin:
+            continue
+        if (lo or hi) and not r.get("rl"):
+            continue
+        if (lo and r["rl"] < lo) or (hi and r["rl"] > hi):
+            continue
+        c["who"] = sorted(c["who"].items(), key=lambda kv: (kv[1] or "").casefold())
+        out.append(c)
+    key, _, d = str(f.get("isort") or "").partition(":")
+    desc = d == "desc"
+    if key not in ITEM_SORTS:
+        key, desc = "name", False
+    val = ITEM_SORTS[key][1]
+    have = [c for c in out if val(c) not in (None, "")]
+    empty = [c for c in out if val(c) in (None, "")]
+    have.sort(key=lambda c: c["name"].casefold())
+    have.sort(key=val, reverse=desc)
+    return have + empty, total, key, desc
+
+
+def item_options(rows: list[RosterRow]) -> dict:
+    """Choices for the Craftable items filters: professions, slots ({key: name}) and qualities seen."""
+    recipes = [x for r in rows for x in r.recipes]
+    slots = {x["r"]["slot"]: x["r"].get("slot_name") or x["r"]["slot"].replace("_", " ").title()
+             for x in recipes if x["r"].get("slot")}
+    quals = {x["r"].get("quality") for x in recipes} & set(QUALITY_ORDER)
+    return {"profession": sorted({x["prof"] for x in recipes}),
+            "slot": slots, "quality": [q for q in QUALITY_ORDER if q in quals]}
+
+
+def recipe_filter_options(professions: list) -> dict:
+    """Choices for the Professions tab's filter bar, from one character's stored recipes."""
+    recipes = [r for p in professions or [] if isinstance(p, dict)
+               for r in p.get("recipes") or [] if isinstance(r, dict)]
+    slots = {r["slot"]: r.get("slot_name") or r["slot"].replace("_", " ").title()
+             for r in recipes if r.get("slot")}
+    quals = {r.get("quality") for r in recipes} & set(QUALITY_ORDER)
+    return {"slot": slots, "quality": [q for q in QUALITY_ORDER if q in quals],
+            "rank": {q: i for i, q in enumerate(QUALITY_ORDER)}, "count": len(recipes),
+            "profs": sum(1 for p in professions or [] if isinstance(p, dict) and p.get("recipes"))}
 
 
 def _crafter_counts(rows: list[RosterRow]) -> dict[str, int]:

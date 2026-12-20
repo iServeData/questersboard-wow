@@ -1,0 +1,39 @@
+{# The Craftable items view of a roster page: every item the listed characters can make (only recipes in
+   Professions shared with this viewer), with who can make it. #}
+<div class="wq-table-bar" data-sticky-bar>
+<details class="wq-filter-box" data-filter-box open>
+<summary>Filter and sort{% if item_filters %} <span class="wq-filter-count">({{ item_filters }} active)</span>{% endif %}</summary>
+<form method="get" class="wq-roster-filters" aria-label="Filter craftable items">
+  <input type="hidden" name="view" value="items">
+  <label>Profession<select name="item_prof"><option value="">Any</option>{% for v in iopts.profession|alpha %}<option value="{{ v }}"{% if fi.item_prof == v %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  <label class="wq-craft-filter">Search items<input type="search" name="item" value="{{ fi.item }}" maxlength="80" placeholder="Item name" autocomplete="off"></label>
+  <label>Slot<select name="slot"><option value="">Any</option>{% for k, lab in iopts.slot|alpha %}<option value="{{ k }}"{% if fi.slot == k %} selected{% endif %}>{{ lab }}</option>{% endfor %}</select></label>
+  <label>Quality<select name="quality"><option value="">Any</option>{% for q in iopts.quality|alpha %}<option value="{{ q }}"{% if fi.quality == q %} selected{% endif %}>{{ q|title }} or better</option>{% endfor %}</select></label>
+  <label>Min req. level<input type="number" name="min_req" min="1" max="90" value="{{ fi.min_req }}"></label>
+  <label>Max req. level<input type="number" name="max_req" min="1" max="90" value="{{ fi.max_req }}"></label>
+  <label class="wq-sort-pick">Sort by<select name="isort">{% for k, lab in item_sorts|alpha %}{% for d in (false, true) %}<option value="{{ k }}{{ ':desc' if d else '' }}"{% if isort == k and idesc == d %} selected{% endif %}>{{ lab }} ({{ ('Z–A' if d else 'A–Z') if k in ('name', 'prof', 'slot') else ('highest first' if d else 'lowest first') }})</option>{% endfor %}{% endfor %}</select></label>
+  <button class="btn" type="submit">Filter</button>{% if item_filters %} <a class="linkish" href="{{ request.url.path }}?view=items">Clear</a>{% endif %}
+</form>
+</details>
+<p class="note wq-table-count">{{ items|length }} of {{ item_total }} craftable item{{ "s" if item_total != 1 }}. Levels and slots come from Blizzard's item data.</p>
+</div>
+{% if items %}
+<table class="wq-roster-table wq-items-table">
+  {% macro th(key) %}<th scope="col" aria-sort="{{ ('descending' if idesc else 'ascending') if isort == key else 'none' }}"><a href="{{ item_links[key] }}">{{ item_sorts[key] }}<span class="wq-sort-ind" aria-hidden="true"></span></a></th>{% endmacro %}
+  <thead><tr>{{ th("name") }}{{ th("prof") }}{{ th("slot") }}{{ th("req") }}{{ th("ilvl") }}{{ th("who") }}</tr></thead>
+  <tbody>
+  {% for k in items %}{% set ced = editions[k.prof_row.edition] if k.prof_row.edition in editions else none %}
+  <tr>
+    <td class="wq-craft-cell">{{ tips.recipe(k.ref, k.r, k.prof, ced, k.cid, k.prof_row.fetched_at.strftime("%Y%m%d%H%M%S")) }}</td>
+    <td data-label="Profession">{{ k.prof }}</td>
+    <td data-label="Slot">{% if k.r.slot_name or k.r.sub_name %}{{ k.r.slot_name }}{% if k.r.slot_name and k.r.sub_name %} · {% endif %}{{ k.r.sub_name }}{% else %}—{% endif %}</td>
+    <td data-label="Req. level">{{ k.r.rl or "—" }}</td>
+    <td data-label="Item level">{{ k.r.il or "—" }}</td>
+    <td data-label="Who can craft">{% for cid, name in k.who %}<a href="{{ mp }}/characters/{{ cid }}/view#professions">{{ name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="note">Items Blizzard gives no required level for (enchants, cured hides) show “—” and are left out while a level filter is set. Hover or tap an item for its tooltip.</p>
+{% elif item_total %}<p class="note">No craftable items match.</p>
+{% else %}<p class="note">Nobody here has shared recipes yet. Only recipes in Professions shared with you are listed.</p>{% endif %}

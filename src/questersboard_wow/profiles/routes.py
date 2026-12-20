@@ -55,7 +55,8 @@ def characters_page(request, s, w, sess, a, q: dict):
             "detail_groups": profiles.GROUPS, "detail_tabs": profiles.DETAIL_TABS, "tab_of": profiles.TAB_OF,
             "share_labels": profiles.SHARE_LABELS, "effective_share": profiles.effective_share,
             "stat_sections": profiles.stat_sections, "gear_columns": profiles.gear_columns,
-            "gear_portrait_key": profiles.gear_portrait_key, "share_choice": profiles.share_choice}
+            "gear_portrait_key": profiles.gear_portrait_key, "share_choice": profiles.share_choice,
+            "recipe_filters": profiles.recipe_filter_options}
 
 
 def picker_panel(s, w, sess, a, region) -> dict:
@@ -156,7 +157,8 @@ def router(cfg: Config) -> APIRouter:
     def _details_ctx(w):
         return {"detail_groups": profiles.GROUPS, "detail_tabs": profiles.DETAIL_TABS, "tab_of": profiles.TAB_OF, "share_labels": profiles.SHARE_LABELS,
                 "effective_share": profiles.effective_share, "stat_sections": profiles.stat_sections,
-                "gear_columns": profiles.gear_columns, "gear_portrait_key": profiles.gear_portrait_key, "editions": w.cfg.editions}
+                "gear_columns": profiles.gear_columns, "gear_portrait_key": profiles.gear_portrait_key,
+                "editions": w.cfg.editions, "recipe_filters": profiles.recipe_filter_options}
 
     @r.get(mp + "/characters/{character_id}/view")
     def character_view(request: Request, character_id: int):
@@ -337,7 +339,7 @@ def router(cfg: Config) -> APIRouter:
 
     def _roster_page(request, w, a, title, rows, scope, guild=None):
         f = {k: request.query_params.get(k, "") for k in ("class", "role", "spec", "profession", "min_level",
-                                                           "min_ilvl", "edition", "craft")}
+                                                           "max_level", "min_ilvl", "max_ilvl", "edition", "craft")}
         f["craft"] = profiles.craft_query(f["craft"])
         shown = profiles.filter_rows(rows, f)
         sk, _, sd = request.query_params.get("sort", "").partition(":")   # "level:desc" from the phone picker
@@ -349,7 +351,19 @@ def router(cfg: Config) -> APIRouter:
                       for k in profiles.SORT_COLUMNS}
         cards, card_total = (profiles.craft_items(shown, w.cfg["blizzard"].get("craft_cards_max", 6))
                              if f["craft"] else ([], 0))
+        view = "items" if request.query_params.get("view") == "items" else ""
+        fi = {k: request.query_params.get(k, "")[:80] for k in profiles.ITEM_FILTERS}
+        items, item_total, isort, idesc = (profiles.craftable_items(rows, fi) if view else ([], 0, "name", False))
+        ikeep = {k: v for k, v in fi.items() if v and k != "isort"}
+        item_links = {k: "?" + urlencode({"view": "items", **ikeep, "isort": k + (":desc" if k == isort and not idesc
+                                                                                   else "")})
+                      for k in profiles.ITEM_SORTS}
         return render(request, "packs/wow/roster.html", {"title": title, "rows": shown, "total": len(rows), "f": f,
+                                               "view": view, "fi": fi, "items": items, "item_total": item_total,
+                                               "isort": isort, "idesc": idesc, "item_links": item_links,
+                                               "item_sorts": {k: v[0] for k, v in profiles.ITEM_SORTS.items()},
+                                               "iopts": profiles.item_options(rows),
+                                               "item_filters": sum(1 for k, v in fi.items() if v and k != "isort"),
                                                "craft_cards": cards, "craft_card_total": card_total,
                                                "opts": profiles.filter_options(rows), "scope": scope,
                                                "guild": guild, "editions": w.cfg.editions,
