@@ -15,7 +15,7 @@
   <button class="btn" type="submit">Filter</button>{% if item_filters %} <a class="linkish" href="{{ request.url.path }}?view=items">Clear</a>{% endif %}
 </form>
 </details>
-<p class="note wq-table-count">{{ items|length }} of {{ item_total }} craftable item{{ "s" if item_total != 1 }}. Levels and slots come from Blizzard's item data.</p>
+<p class="note wq-table-count">{{ items|length }} of {{ item_total }} craftable item{{ "s" if item_total != 1 }}. Levels and slots come from Blizzard's item data.{% if item_nolevel %} {{ item_nolevel }} more ha{{ "ve" if item_nolevel != 1 else "s" }} no required level from Blizzard yet, so the level boxes leave {{ "them" if item_nolevel != 1 else "it" }} out.{% endif %}</p>
 </div>
 {% if items %}
 <table class="wq-roster-table wq-items-table">

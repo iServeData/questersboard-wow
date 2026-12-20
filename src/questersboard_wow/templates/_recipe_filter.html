@@ -9,5 +9,5 @@
   <label>Max req. level<input type="number" data-fk="rl" data-fm="max" min="1" max="90"></label>
   <label>Sort by<select data-filter-sort><option value="">As Blizzard lists them</option>{% for k, lab in {"il": "Item level", "name": "Name", "rl": "Required level"}|alpha %}{% for d in (false, true) %}<option value="{{ k }}{{ ':desc' if d else '' }}">{{ lab }} ({{ ('Z–A' if d else 'A–Z') if k == 'name' else ('highest first' if d else 'lowest first') }})</option>{% endfor %}{% endfor %}</select></label>
   <button class="btn ghost wq-filter-clear" type="reset">Clear</button>
-  <p class="note wq-filter-total" data-filter-total data-total-text="{n} of {t} known recipes match." role="status" hidden></p>
+  <p class="note wq-filter-total" data-filter-total data-total-text="{n} of {t} known recipes match." data-nodata-text="{u} more have no required level from Blizzard yet, so the level boxes leave them out." role="status" hidden></p>
 </form>

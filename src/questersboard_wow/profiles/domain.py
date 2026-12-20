@@ -462,8 +462,9 @@ def _resolve_icons(s: Session, cfg: Config, bz, ed, region: str, data: dict) -> 
             row["icon"] = seen[key]
 
 
-RECIPE_DATA_VERSION = 3      # 2: reagents and how many it makes; 3: required level, item level and slot
-#                              (for the craft filters). Older stored recipes are looked up again.
+RECIPE_DATA_VERSION = 4      # 2: reagents and how many it makes; 3: required level, item level and slot
+#                              (for the craft filters); 4: those also from the item preview's requirements.
+#                              Older stored recipes are looked up again.
 
 # Item qualities, lowest first, for "Uncommon or better" (Blizzard's quality types, lower case).
 QUALITY_ORDER = ("poor", "common", "uncommon", "rare", "epic", "legendary", "artifact", "heirloom")
@@ -478,10 +479,13 @@ def _item_facts(item: dict) -> dict:
     Only what Blizzard sent; a required level of 0 (none needed) is left out."""
     out: dict = {}
     pv = item.get("preview_item") if isinstance(item.get("preview_item"), dict) else {}
-    for k, src in (("rl", "required_level"), ("il", "level")):
-        v = item.get(src)
-        if isinstance(v, int) and not isinstance(v, bool) and 0 < v < 1000:
-            out[k] = v
+    req = pv.get("requirements") if isinstance(pv.get("requirements"), dict) else {}
+    for k, src, alt in (("rl", "required_level", req.get("level")), ("il", "level", pv.get("level"))):
+        # the item's own number, else the preview's {value} (what the tooltip's "Requires Level 46" shows)
+        for v in (item.get(src), alt.get("value") if isinstance(alt, dict) else None):
+            if isinstance(v, int) and not isinstance(v, bool) and 0 < v < 1000:
+                out[k] = v
+                break
     inv = next((x["inventory_type"] for x in (item, pv) if isinstance(x.get("inventory_type"), dict)), {})
     if isinstance(inv.get("type"), str) and inv["type"].strip():
         out["slot"] = inv["type"].strip().upper()[:32]
@@ -1551,6 +1555,15 @@ ITEM_SORTS = {
 
 def _quality_rank(q) -> int:
     return QUALITY_ORDER.index(q) if q in QUALITY_ORDER else 1          # no quality: common
+
+
+def items_without_level(rows: list[RosterRow], f: dict) -> int:
+    """While a required-level box is set: how many items match the other filters but have no required level
+    from Blizzard (yet), so the level boxes leave them out. The page says so rather than hiding them quietly."""
+    if not (str(f.get("min_req") or "").strip() or str(f.get("max_req") or "").strip()):
+        return 0
+    rest = {k: v for k, v in f.items() if k not in ("min_req", "max_req")}
+    return sum(1 for c in craftable_items(rows, rest)[0] if not c["r"].get("rl"))
 
 
 def craftable_items(rows: list[RosterRow], f: dict) -> tuple[list[dict], int, str, bool]:

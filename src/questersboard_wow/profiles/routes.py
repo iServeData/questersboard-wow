@@ -354,12 +354,14 @@ def router(cfg: Config) -> APIRouter:
         view = "items" if request.query_params.get("view") == "items" else ""
         fi = {k: request.query_params.get(k, "")[:80] for k in profiles.ITEM_FILTERS}
         items, item_total, isort, idesc = (profiles.craftable_items(rows, fi) if view else ([], 0, "name", False))
+        item_nolevel = profiles.items_without_level(rows, fi) if view else 0
         ikeep = {k: v for k, v in fi.items() if v and k != "isort"}
         item_links = {k: "?" + urlencode({"view": "items", **ikeep, "isort": k + (":desc" if k == isort and not idesc
                                                                                    else "")})
                       for k in profiles.ITEM_SORTS}
         return render(request, "packs/wow/roster.html", {"title": title, "rows": shown, "total": len(rows), "f": f,
                                                "view": view, "fi": fi, "items": items, "item_total": item_total,
+                                               "item_nolevel": item_nolevel,
                                                "isort": isort, "idesc": idesc, "item_links": item_links,
                                                "item_sorts": {k: v[0] for k, v in profiles.ITEM_SORTS.items()},
                                                "iopts": profiles.item_options(rows),
