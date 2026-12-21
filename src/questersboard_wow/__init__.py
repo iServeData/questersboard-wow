@@ -12,7 +12,7 @@ from pathlib import Path
 
 from questersboard.packs import Game, NavItem, Pack, Periodic
 
-__version__ = "1.0.0.dev17"
+__version__ = "1.0.0.dev18"
 
 HERE = Path(__file__).resolve().parent
 
